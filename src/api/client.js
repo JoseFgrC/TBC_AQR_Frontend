@@ -59,10 +59,11 @@ const filenameFrom = header => {
 };
 
 // body: objeto (JSON) o FormData (archivos; el navegador pone el Content-Type con su boundary).
-// responseType 'blob': devuelve { blob, filename } (PDF); los errores siguen llegando en JSON.
-export const request = async (path, { method = 'GET', body, auth = true, query, responseType = 'json' } = {}) => {
+// responseType 'blob': devuelve { blob, filename } (PDF o CSV); los errores siguen llegando en JSON.
+// accept: tipo de archivo esperado con responseType 'blob' (por defecto PDF).
+export const request = async (path, { method = 'GET', body, auth = true, query, responseType = 'json', accept = 'application/pdf' } = {}) => {
 	const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
-	const headers = { Accept: responseType === 'blob' ? 'application/pdf, application/json' : 'application/json' };
+	const headers = { Accept: responseType === 'blob' ? `${accept}, application/json` : 'application/json' };
 	if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
 	if (auth && session.token) headers.Authorization = `Bearer ${session.token}`;
 

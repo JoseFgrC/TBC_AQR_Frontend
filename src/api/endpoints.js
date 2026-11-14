@@ -117,6 +117,14 @@ export const getHistorial = ({ desde, hasta, alumnoId } = {}) =>
 export const getReporte = ({ desde, hasta, alumnoId } = {}) =>
 	request('/api/asistencias/reporte', { query: { desde, hasta, alumnoId } });
 
+// Reporte descargable con los mismos filtros más el grupo (el backend sí filtra por grado aquí).
+// Devuelven { blob, filename }.
+export const descargarReportePdf = ({ desde, hasta, alumnoId, grado } = {}) =>
+	request('/api/asistencias/reporte/pdf', { query: { desde, hasta, alumnoId, grado }, responseType: 'blob' });
+
+export const descargarReporteCsv = ({ desde, hasta, alumnoId, grado } = {}) =>
+	request('/api/asistencias/reporte/csv', { query: { desde, hasta, alumnoId, grado }, responseType: 'blob', accept: 'text/csv' });
+
 // ---------- Horarios (9.x) ----------
 export const getHorarioDia = fecha => request('/api/horarios/dia', { query: { fecha } });
 

@@ -163,6 +163,24 @@ describe('PDF (blob con token)', () => {
 		expect(result.filename).toBeNull();
 	});
 
+	it('reporte de asistencia en PDF y CSV: filtros, Accept y nombre con acentos (filename*)', async () => {
+		const filtros = { desde: '2026-11-01', hasta: '2026-11-30', alumnoId: '', grado: '1°A' };
+		fetchMock.mockResolvedValueOnce(pdfResponse('x.pdf'));
+		await api.descargarReportePdf(filtros);
+		expect(lastCall().url).toBe('/api/asistencias/reporte/pdf?desde=2026-11-01&hasta=2026-11-30&grado=1%C2%B0A');
+		expect(lastCall().headers.Accept).toBe('application/pdf, application/json');
+
+		fetchMock.mockResolvedValueOnce(new Response('\uFEFFNo.,Nombre\r\n', {
+			status: 200,
+			headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': "attachment; filename*=UTF-8''reporte-asistencia-1A-2026-11-01-al-2026-11-30.csv; filename=\"x.csv\"" },
+		}));
+		const result = await api.descargarReporteCsv({ ...filtros, alumnoId: '7' });
+		expect(lastCall().url).toBe('/api/asistencias/reporte/csv?desde=2026-11-01&hasta=2026-11-30&alumnoId=7&grado=1%C2%B0A');
+		expect(lastCall().headers.Accept).toBe('text/csv, application/json');
+		expect(lastCall().headers.Authorization).toBe('Bearer tok');
+		expect(result.filename).toBe('reporte-asistencia-1A-2026-11-01-al-2026-11-30.csv');
+	});
+
 	it('error del PDF llega como JSON -> ApiError con el mensaje', async () => {
 		fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ success: false, message: 'No hay alumnos activos para imprimir' }), { status: 404 }));
 		await expect(api.descargarLotePdf('9Z')).rejects.toMatchObject({ status: 404, message: 'No hay alumnos activos para imprimir' });

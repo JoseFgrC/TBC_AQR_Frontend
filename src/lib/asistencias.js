@@ -58,3 +58,11 @@ const SORTS = {
 
 export const sortReporte = (alumnos, by = 'faltas') =>
 	[...(alumnos || [])].sort((a, b) => (SORTS[by] || SORTS.faltas)(a, b) || String(a.nombre).localeCompare(String(b.nombre), 'es'));
+
+// Nombre de respaldo del reporte descargable si la respuesta no trae Content-Disposition;
+// mismo formato que el backend: reporte-asistencia-1A-2026-11-01-al-2026-11-30.pdf
+export const nombreReporte = ({ desde, hasta, alumnoId, grado } = {}, extension = 'pdf') => {
+	const etiqueta = grado ? grado.replace(/[°º]/g, '').trim().replace(/\s+/g, '-') : alumnoId ? `alumno-${alumnoId}` : 'todos';
+	const periodo = desde && hasta ? `-${desde}-al-${hasta}` : '';
+	return `reporte-asistencia-${etiqueta || 'grupo'}${periodo}.${extension}`;
+};

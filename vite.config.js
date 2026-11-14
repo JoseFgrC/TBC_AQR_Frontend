@@ -50,7 +50,7 @@ export default defineConfig(({ mode }) => {
 		],
 		test: {
 			environment: 'jsdom',
-			include: ['src/**/*.test.js'],
+			include: ['src/**/*.test.{js,jsx}'],
 		},
 		server: { host: true, port: 5173, proxy },
 		preview: { host: true, port: 4173, proxy },
