@@ -1,14 +1,16 @@
 import { useState } from 'react';
-import { getHistorial, getReporte, listAllAlumnos } from '../api/endpoints.js';
+import { descargarReporteCsv, descargarReportePdf, getHistorial, getReporte, listAllAlumnos } from '../api/endpoints.js';
+import { DownloadIcon } from '../components/icons.jsx';
 import { SelectField, TextField } from '../components/Field.jsx';
 import { gradosDe } from '../lib/alumnos.js';
 import { describeApiError } from '../lib/apiErrors.js';
-import { byGrado, groupByDay, parseFechas, porcentaje, resumenReporte, sortReporte, validateRango } from '../lib/asistencias.js';
+import { byGrado, groupByDay, nombreReporte, parseFechas, porcentaje, resumenReporte, sortReporte, validateRango } from '../lib/asistencias.js';
 import { addDays, formatDateTime, formatLongDate, isoDate } from '../lib/format.js';
 import { describeRegistro, describeRegistroLinea } from '../lib/messages.js';
 import { toHash } from '../lib/route.js';
 import { useAsync } from '../lib/useAsync.js';
 import PanelPage, { LoadError, Loading } from './PanelPage.jsx';
+import { useDownload } from './useDownload.js';
 
 const TABS = [
 	{ id: 'reporte', label: 'Retardos y faltas' },
@@ -84,6 +86,7 @@ function Reporte({ alumnos }) {
 		<>
 			<Filtros value={filters} onApply={apply} alumnos={alumnos} maxDays={366} busy={loading} />
 			<p className="muted">Cuenta solo días con clases, desde el alta de cada alumno.</p>
+			<Descargas filters={filters} />
 			{error && <LoadError message={describeApiError(error)} onRetry={reload} />}
 			{loading && !data && <Loading />}
 			{data && (
@@ -113,6 +116,34 @@ function Reporte({ alumnos }) {
 				</>
 			)}
 		</>
+	);
+}
+
+// Descarga el reporte con los filtros que se están viendo (los ya aplicados con "Consultar").
+const FORMATOS = {
+	pdf: { label: 'Descargar PDF', busy: 'Preparando PDF…', fetch: descargarReportePdf },
+	csv: { label: 'Descargar Excel', busy: 'Preparando Excel…', fetch: descargarReporteCsv },
+};
+
+export function Descargas({ filters }) {
+	const { download, busy, error } = useDownload();
+	const [formato, setFormato] = useState(null);
+	const query = { desde: filters.desde, hasta: filters.hasta, alumnoId: filters.alumnoId, grado: filters.grado };
+	const start = key => {
+		setFormato(key);
+		download(() => FORMATOS[key].fetch(query), nombreReporte(query, key));
+	};
+	return (
+		<div className="report-downloads">
+			<div className="report-downloads__buttons">
+				{Object.entries(FORMATOS).map(([key, item]) => (
+					<button key={key} type="button" className="button button--secondary" disabled={busy} onClick={() => start(key)}>
+						<DownloadIcon />{busy && formato === key ? item.busy : item.label}
+					</button>
+				))}
+			</div>
+			{error && <p className="form__error" role="alert">No se pudo descargar el reporte. {error}</p>}
+		</div>
 	);
 }
 

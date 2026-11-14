@@ -58,12 +58,12 @@ describe('describeError', () => {
 describe('describeSuccess', () => {
 	const asistencia = (tipo, estado, extra = {}) => ({
 		id: 1, tipo, estado, hora_programada: tipo === 'entrada' ? '13:00' : '18:00',
-		fecha_hora: '2026-10-06 13:40:00', tutores_notificados: 2, ...extra,
+		fecha_hora: '2026-10-06 13:40:00', tutores_por_avisar: 2, ...extra,
 	});
 
 	it('entrada puntual: verde y saludo con el primer nombre', () => {
 		expect(describeSuccess({ alumno, asistencia: asistencia('entrada', 'puntual') }))
-			.toMatchObject({ tone: 'green', title: '¡Hola, Juan!', subtitle: 'Entró a tiempo · 13:40', notice: 'Enviado a 2 tutores' });
+			.toMatchObject({ tone: 'green', title: '¡Hola, Juan!', subtitle: 'Entró a tiempo · 13:40', notice: 'Avisando a 2 tutores' });
 	});
 
 	it('retardo: naranja con minutos de diferencia', () => {
@@ -77,8 +77,19 @@ describe('describeSuccess', () => {
 	});
 
 	it('tutores: singular y sin Telegram', () => {
-		expect(describeSuccess({ alumno, asistencia: asistencia('entrada', 'puntual', { tutores_notificados: 1 }) }).notice).toBe('Enviado a 1 tutor');
-		expect(describeSuccess({ alumno, asistencia: asistencia('entrada', 'puntual', { tutores_notificados: 0 }) }).notice).toBe('Sin tutores con Telegram');
+		expect(describeSuccess({ alumno, asistencia: asistencia('entrada', 'puntual', { tutores_por_avisar: 1 }) }).notice).toBe('Avisando a 1 tutor');
+		expect(describeSuccess({ alumno, asistencia: asistencia('entrada', 'puntual', { tutores_por_avisar: 0 }) }).notice).toBe('Sin tutores con Telegram');
+	});
+
+	it('los avisos van en cola: nunca dice "Enviado"', () => {
+		for (const n of [0, 1, 3]) {
+			expect(describeSuccess({ alumno, asistencia: asistencia('entrada', 'puntual', { tutores_por_avisar: n }) }).notice).not.toMatch(/nviado/);
+		}
+	});
+
+	it('acepta la respuesta de un backend anterior (tutores_notificados)', () => {
+		const anterior = asistencia('entrada', 'puntual', { tutores_por_avisar: undefined, tutores_notificados: 2 });
+		expect(describeSuccess({ alumno, asistencia: anterior }).notice).toBe('Avisando a 2 tutores');
 	});
 });
 

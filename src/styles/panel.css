@@ -548,3 +548,9 @@ a.row:hover .row__title { color: var(--brand-strong); text-decoration: underline
 	.drawer, .drawer.is-open { transition: none; }
 	.drawer-backdrop { animation: none; }
 }
+
+/* Descargas del reporte de asistencia */
+.report-downloads { display: grid; gap: 8px; }
+.report-downloads__buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.report-downloads__buttons .button { flex: 1 1 180px; }
+@media (min-width: 640px) { .report-downloads__buttons .button { flex: 0 0 auto; } }

@@ -2,12 +2,8 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import basicSsl from '@vitejs/plugin-basic-ssl';
 import { VitePWA } from 'vite-plugin-pwa';
-import { webcrypto } from 'node:crypto';
 
-// Node 18 no expone globalThis.crypto y serialize-javascript (lo carga workbox) lo usa al importarse.
-// En Node 20+ esta línea no hace nada.
-globalThis.crypto ??= webcrypto;
-
+// Requiere Node 22 o 24 (LTS): Node 18 y 20 ya no tienen soporte.
 export default defineConfig(({ mode }) => {
 	const env = loadEnv(mode, process.cwd(), '');
 	const backend = env.BACKEND_URL || 'http://localhost:3000';
@@ -25,9 +21,8 @@ export default defineConfig(({ mode }) => {
 			basicSsl(),
 			VitePWA({
 				registerType: 'autoUpdate',
-				// sw.js sin minificar: terser corre en un worker donde el ajuste de crypto de arriba no llega
-				// (Node 18). El service worker pesa unos KB, minificarlo no aporta.
-				mode: 'development',
+				// sw.js minificado y sin mensajes de depuración de Workbox en la consola.
+				mode: 'production',
 				includeAssets: ['icon.svg', 'logo-telebachillerato.png', 'favicon.ico', 'favicon-tbc.png', 'apple-touch-icon-180x180.png'],
 				manifest: {
 					name: 'Escáner de asistencia',
@@ -55,7 +50,7 @@ export default defineConfig(({ mode }) => {
 		],
 		test: {
 			environment: 'jsdom',
-			include: ['src/**/*.test.js'],
+			include: ['src/**/*.test.{js,jsx}'],
 		},
 		server: { host: true, port: 5173, proxy },
 		preview: { host: true, port: 4173, proxy },

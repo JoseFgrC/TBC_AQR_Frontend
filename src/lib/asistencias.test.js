@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { byGrado, groupByDay, parseFechas, porcentaje, resumenReporte, sortReporte, validateRango } from './asistencias.js';
+import { byGrado, groupByDay, nombreReporte, parseFechas, porcentaje, resumenReporte, sortReporte, validateRango } from './asistencias.js';
 
 describe('validateRango (reglas de asistencias.service.js)', () => {
 	it('vacío o correcto -> sin errores', () => {
@@ -61,5 +61,15 @@ describe('reporte', () => {
 	it('porcentaje', () => {
 		expect(porcentaje(6, 7)).toBe(86);
 		expect(porcentaje(0, 0)).toBeNull();
+	});
+});
+
+describe('nombreReporte', () => {
+	it('mismo formato que el backend: grupo sin °, alumno o todos, con el periodo', () => {
+		const periodo = { desde: '2026-11-01', hasta: '2026-11-30' };
+		expect(nombreReporte({ ...periodo, grado: '1°A' }, 'pdf')).toBe('reporte-asistencia-1A-2026-11-01-al-2026-11-30.pdf');
+		expect(nombreReporte({ ...periodo, grado: '2º B' }, 'csv')).toBe('reporte-asistencia-2-B-2026-11-01-al-2026-11-30.csv');
+		expect(nombreReporte({ ...periodo, alumnoId: '7' }, 'pdf')).toBe('reporte-asistencia-alumno-7-2026-11-01-al-2026-11-30.pdf');
+		expect(nombreReporte({}, 'csv')).toBe('reporte-asistencia-todos.csv');
 	});
 });

@@ -130,13 +130,14 @@ describe('foto (multipart)', () => {
 });
 
 describe('PDF (blob con token)', () => {
-	// Con Node 22+ el Blob de jsdom no trae .text(); FileReader funciona en cualquier versión.
-	const readBlob = blob => new Promise((resolve, reject) => {
+	// Según la versión de Node, Response.blob() da un Blob nativo (con .text(), que el FileReader de
+	// jsdom no acepta) o uno de jsdom (sin .text(), pero válido para FileReader). Se usan los dos.
+	const readBlob = blob => (typeof blob.text === 'function' ? blob.text() : new Promise((resolve, reject) => {
 		const reader = new FileReader();
 		reader.onload = () => resolve(reader.result);
 		reader.onerror = () => reject(reader.error);
 		reader.readAsText(blob);
-	});
+	}));
 	const pdfResponse = filename => new Response('%PDF-1.4', {
 		status: 200, headers: { 'Content-Type': 'application/pdf', ...(filename ? { 'Content-Disposition': `inline; filename="${filename}"` } : {}) },
 	});
@@ -160,6 +161,24 @@ describe('PDF (blob con token)', () => {
 		const result = await api.descargarLotePdf('');
 		expect(lastCall().url).toBe('/api/credenciales/lote/pdf');
 		expect(result.filename).toBeNull();
+	});
+
+	it('reporte de asistencia en PDF y CSV: filtros, Accept y nombre con acentos (filename*)', async () => {
+		const filtros = { desde: '2026-11-01', hasta: '2026-11-30', alumnoId: '', grado: '1°A' };
+		fetchMock.mockResolvedValueOnce(pdfResponse('x.pdf'));
+		await api.descargarReportePdf(filtros);
+		expect(lastCall().url).toBe('/api/asistencias/reporte/pdf?desde=2026-11-01&hasta=2026-11-30&grado=1%C2%B0A');
+		expect(lastCall().headers.Accept).toBe('application/pdf, application/json');
+
+		fetchMock.mockResolvedValueOnce(new Response('\uFEFFNo.,Nombre\r\n', {
+			status: 200,
+			headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': "attachment; filename*=UTF-8''reporte-asistencia-1A-2026-11-01-al-2026-11-30.csv; filename=\"x.csv\"" },
+		}));
+		const result = await api.descargarReporteCsv({ ...filtros, alumnoId: '7' });
+		expect(lastCall().url).toBe('/api/asistencias/reporte/csv?desde=2026-11-01&hasta=2026-11-30&alumnoId=7&grado=1%C2%B0A');
+		expect(lastCall().headers.Accept).toBe('text/csv, application/json');
+		expect(lastCall().headers.Authorization).toBe('Bearer tok');
+		expect(result.filename).toBe('reporte-asistencia-1A-2026-11-01-al-2026-11-30.csv');
 	});
 
 	it('error del PDF llega como JSON -> ApiError con el mensaje', async () => {

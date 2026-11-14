@@ -1,9 +1,11 @@
 import { firstName, hhmm, toMinutes } from './format.js';
 
+// El backend responde sin esperar a Telegram: tutores_por_avisar son avisos EN COLA, todavía no
+// confirmados. Por eso no se dice "enviado". (tutores_notificados: respuesta de un backend anterior.)
 const tutoresLabel = asistencia => {
-	const count = Number(asistencia.tutores_notificados) || 0;
+	const count = Number(asistencia.tutores_por_avisar ?? asistencia.tutores_notificados) || 0;
 	if (count === 0) return 'Sin tutores con Telegram';
-	return `Enviado a ${count} ${count === 1 ? 'tutor' : 'tutores'}`;
+	return `Avisando a ${count} ${count === 1 ? 'tutor' : 'tutores'}`;
 };
 
 // Color y etiqueta de un registro según tipo y estado. La usan el escáner (Recientes) y el historial
