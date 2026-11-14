@@ -17,7 +17,7 @@ npm run icons            # regenera los PNG de la PWA desde public/icon.svg
 Vite reenvía `/api` y `/uploads` a `BACKEND_URL` (por defecto `http://localhost:3000`), así que
 el celular solo habla HTTPS con Vite y no hace falta cambiar CORS en el backend.
 
-Probado con Node 18; ver el comentario de `globalThis.crypto` en `vite.config.js`.
+Requiere **Node 22** (LTS; también funciona con Node 24). Node 18 y 20 ya no tienen soporte.
 
 ## Pruebas
 

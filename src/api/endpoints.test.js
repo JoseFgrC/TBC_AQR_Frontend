@@ -130,13 +130,14 @@ describe('foto (multipart)', () => {
 });
 
 describe('PDF (blob con token)', () => {
-	// Con Node 22+ el Blob de jsdom no trae .text(); FileReader funciona en cualquier versión.
-	const readBlob = blob => new Promise((resolve, reject) => {
+	// Según la versión de Node, Response.blob() da un Blob nativo (con .text(), que el FileReader de
+	// jsdom no acepta) o uno de jsdom (sin .text(), pero válido para FileReader). Se usan los dos.
+	const readBlob = blob => (typeof blob.text === 'function' ? blob.text() : new Promise((resolve, reject) => {
 		const reader = new FileReader();
 		reader.onload = () => resolve(reader.result);
 		reader.onerror = () => reject(reader.error);
 		reader.readAsText(blob);
-	});
+	}));
 	const pdfResponse = filename => new Response('%PDF-1.4', {
 		status: 200, headers: { 'Content-Type': 'application/pdf', ...(filename ? { 'Content-Disposition': `inline; filename="${filename}"` } : {}) },
 	});
