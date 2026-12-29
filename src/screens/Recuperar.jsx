@@ -1,17 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
-import { confirmarRecuperacion, solicitarCodigoRecuperacion } from '../api/endpoints.js';
+import { confirmarRecuperacion, getOpcionesRecuperacion, solicitarCodigoRecuperacion } from '../api/endpoints.js';
 import { PasswordField, TextField } from '../components/Field.jsx';
 import {
-	CODE_REQUIRED, REQUEST_MESSAGE, RESEND_SECONDS, describeRecoveryError, normalizeCode, validateCorreo, validateRecuperacion,
+	CODE_REQUIRED, REQUEST_MESSAGE, REQUEST_MESSAGE_CORREO, RESEND_SECONDS, describeRecoveryError, normalizeCode, validateCorreo, validateRecuperacion,
 } from '../lib/recuperacion.js';
+import { humanizeFieldMessage } from '../lib/apiErrors.js';
 import { PASSWORD_HINT } from '../lib/textos.js';
+import { useTituloPestana } from '../lib/titulo.js';
 
-// Recuperar la contraseña sin sesión: 1) correo, 2) código del bot + contraseña nueva.
+// Recuperar la contraseña sin sesión: 1) correo y canal (correo si el servidor tiene SMTP, o Telegram),
+// 2) código + contraseña nueva.
 // onDone(email) vuelve al login con el correo ya escrito.
 export default function Recuperar({ onDone }) {
 	const [step, setStep] = useState('correo');
 	const [email, setEmail] = useState('');
+	const [canal, setCanal] = useState('telegram');
+	// Sin respuesta del servidor se ofrece solo Telegram (como antes); nunca se rompe la pantalla.
+	const [conCorreo, setConCorreo] = useState(false);
 	const titleRef = useRef(null);
+	useEffect(() => {
+		getOpcionesRecuperacion().then(opciones => setConCorreo(Boolean(opciones?.correo))).catch(() => {});
+	}, []);
+	useTituloPestana('Recuperar contraseña');
 
 	// Al cambiar de paso el foco va al título, para que el lector de pantalla anuncie la nueva pantalla.
 	useEffect(() => { if (step !== 'correo') titleRef.current?.focus(); }, [step]);
@@ -19,13 +29,18 @@ export default function Recuperar({ onDone }) {
 	return (
 		<main className="login recuperar">
 			<a className="button button--plain recuperar__back" href="#/">‹ Iniciar sesión</a>
-			<h1 className="title" ref={titleRef} tabIndex={-1}>{step === 'correo' ? 'Recuperar contraseña' : 'Revisa tu Telegram'}</h1>
+			<h1 className="title" ref={titleRef} tabIndex={-1}>{tituloDe(step, canal)}</h1>
 			{step === 'correo'
-				? <PasoCorreo email={email} setEmail={setEmail} onSent={() => setStep('codigo')} />
-				: <PasoCodigo email={email.trim()} onChangeEmail={() => setStep('correo')} onDone={() => onDone(email.trim())} />}
+				? <PasoCorreo email={email} setEmail={setEmail} conCorreo={conCorreo} onSent={elegido => { setCanal(elegido); setStep('codigo'); }} />
+				: <PasoCodigo email={email.trim()} canal={canal} onChangeEmail={() => setStep('correo')} onDone={() => onDone(email.trim())} />}
 		</main>
 	);
 }
+
+const tituloDe = (step, canal) => {
+	if (step === 'correo') return 'Recuperar contraseña';
+	return canal === 'correo' ? 'Revisa tu correo' : 'Revisa tu Telegram';
+};
 
 // Mueve el foco al primer campo con error después de un envío fallido.
 const useFocusFirstError = (formRef, attempt) => {
@@ -34,7 +49,7 @@ const useFocusFirstError = (formRef, attempt) => {
 	}, [attempt, formRef]);
 };
 
-function PasoCorreo({ email, setEmail, onSent }) {
+function PasoCorreo({ email, setEmail, conCorreo, onSent }) {
 	const formRef = useRef(null);
 	const [error, setError] = useState('');
 	const [message, setMessage] = useState('');
@@ -42,16 +57,21 @@ function PasoCorreo({ email, setEmail, onSent }) {
 	const [attempt, setAttempt] = useState(0);
 	useFocusFirstError(formRef, attempt);
 
+	// El botón que se tocó decide el canal (se anota al tocarlo; funciona también en Safari viejo,
+	// que no tiene event.submitter). Enter usa el principal.
+	const canalRef = useRef(null);
 	const submit = async event => {
 		event.preventDefault();
+		const canal = canalRef.current || (conCorreo ? 'correo' : 'telegram');
+		canalRef.current = null;
 		const problem = validateCorreo(email);
 		setError(problem || '');
 		setMessage('');
 		if (problem) { setAttempt(n => n + 1); return; }
 		setBusy(true);
 		try {
-			await solicitarCodigoRecuperacion(email.trim());
-			onSent();
+			await solicitarCodigoRecuperacion(email.trim(), canal);
+			onSent(canal);
 		} catch (err) {
 			// Un 400 aquí solo puede ser el formato del correo (la respuesta normal es siempre la misma).
 			if (err.status === 400) setError(validateCorreo(''));
@@ -63,19 +83,29 @@ function PasoCorreo({ email, setEmail, onSent }) {
 
 	return (
 		<>
-			<p className="login__lead">Te mandaremos un código por Telegram.</p>
+			<p className="login__lead">{conCorreo ? 'Te mandaremos un código de 6 dígitos a tu correo o, si lo vinculaste, por Telegram.' : 'Te mandaremos un código por Telegram.'}</p>
 			<form className="card form" ref={formRef} onSubmit={submit} noValidate>
 				<TextField label="Correo" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck="false"
 					maxLength={150} value={email} placeholder="tu@escuela.com" error={error} onChange={event => setEmail(event.target.value)} />
 				{message && <p className="form__error" role="alert">{message}</p>}
-				<button type="submit" className="button button--primary" disabled={busy}>{busy ? 'Enviando…' : 'Enviar código'}</button>
+				{conCorreo ? (
+					<>
+						<button type="submit" className="button button--primary" disabled={busy} onClick={() => { canalRef.current = 'correo'; }}>{busy ? 'Enviando…' : 'Enviar código a mi correo'}</button>
+						<button type="submit" className="button button--secondary" disabled={busy} onClick={() => { canalRef.current = 'telegram'; }}>Enviar por Telegram</button>
+					</>
+				) : (
+					<button type="submit" className="button button--primary" disabled={busy}>{busy ? 'Enviando…' : 'Enviar código'}</button>
+				)}
 			</form>
-			<p className="muted recuperar__help">¿Usas la cuenta del escáner? Pide a la directora que restablezca tu contraseña.</p>
+			<p className="muted recuperar__help">
+				{conCorreo ? '¿Usas la cuenta del escáner? Pide el código a tu correo, o que la directora restablezca tu contraseña.'
+					: '¿Usas la cuenta del escáner? Pide a la directora que restablezca tu contraseña.'}
+			</p>
 		</>
 	);
 }
 
-function PasoCodigo({ email, onChangeEmail, onDone }) {
+function PasoCodigo({ email, canal, onChangeEmail, onDone }) {
 	const formRef = useRef(null);
 	const [form, setForm] = useState({ codigo: '', nueva: '', confirmar: '' });
 	const [errors, setErrors] = useState({});
@@ -98,7 +128,7 @@ function PasoCodigo({ email, onChangeEmail, onDone }) {
 		const fields = {};
 		for (const detail of err.details || []) {
 			if (detail.field === 'codigo') fields.codigo = CODE_REQUIRED;
-			if (detail.field === 'password') fields.nueva = 'Usa de 8 a 100 caracteres.';
+			if (detail.field === 'password') fields.nueva = humanizeFieldMessage(detail.message);
 		}
 		if (field) fields[field] = text;
 		setErrors(fields);
@@ -128,7 +158,7 @@ function PasoCodigo({ email, onChangeEmail, onDone }) {
 		setStatus('');
 		setWait(RESEND_SECONDS);
 		try {
-			await solicitarCodigoRecuperacion(email);
+			await solicitarCodigoRecuperacion(email, canal);
 			setForm(current => ({ ...current, codigo: '' }));
 			setErrors({});
 			setStatus('Te mandamos otro código; el anterior ya no sirve.');
@@ -140,7 +170,7 @@ function PasoCodigo({ email, onChangeEmail, onDone }) {
 	return (
 		<>
 			<div className="notice" role="status">
-				<p>{REQUEST_MESSAGE}</p>
+				<p>{canal === 'correo' ? REQUEST_MESSAGE_CORREO : REQUEST_MESSAGE}</p>
 			</div>
 			<p className="muted recuperar__email">
 				Para <strong>{email}</strong>{' '}
