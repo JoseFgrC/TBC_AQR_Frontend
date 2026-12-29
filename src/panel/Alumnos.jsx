@@ -1,25 +1,27 @@
 import { useState } from 'react';
 import {
-	asignarTutor, createAlumno, descargarCredencialPdf, getAlumno, listAllAlumnos, listPadres, quitarTutor, updateAlumno, uploadFotoAlumno,
+	asignarTutor, createAlumno, descargarCredencialPdf, getAlumno, listAccesos, listAllAlumnos, listGrupos, listPadres, quitarTutor, updateAlumno, uploadFotoAlumno,
 } from '../api/endpoints.js';
 import Avatar from '../components/Avatar.jsx';
 import { useConfirm } from '../components/Dialog.jsx';
 import { SelectField, Switch, TextField } from '../components/Field.jsx';
 import { CameraIcon, DownloadIcon, PlusIcon } from '../components/icons.jsx';
-import { alumnoChanges, filterAlumnos, gradosDe, isActive } from '../lib/alumnos.js';
+import { alumnoChanges, BLOQUE, filterAlumnos, isActive, sortAlumnos } from '../lib/alumnos.js';
 import { describeApiError, fieldErrors } from '../lib/apiErrors.js';
 import { toHash } from '../lib/route.js';
-import { useAsync } from '../lib/useAsync.js';
+import { listaPendiente, useAsync } from '../lib/useAsync.js';
 import { validateAlumno, validatePhoto, validateTutorAsignado } from '../lib/validators.js';
 import { AlumnoFilters, AlumnoRows } from './AlumnoList.jsx';
+import { HojasAccesoDialog, PortalCard } from './AccesoPortal.jsx';
 import { usePanel } from './context.js';
+import GrupoSelect from './GrupoSelect.jsx';
 import PanelPage, { LoadError, Loading } from './PanelPage.jsx';
 import { useDownload } from './useDownload.js';
 
 const PARENTESCOS = ['mamá', 'papá', 'abuela', 'abuelo', 'tía', 'tío', 'hermana', 'hermano', 'tutor legal'];
 
 // Los filtros sobreviven al ir y volver del detalle de un alumno.
-let savedFilters = { search: '', grado: '', estado: 'activos' };
+let savedFilters = { search: '', grupo: '', estado: 'activos', orden: 'nombre' };
 
 export default function Alumnos({ params }) {
 	const [first] = params;
@@ -31,23 +33,49 @@ export default function Alumnos({ params }) {
 
 function ListaAlumnos() {
 	const { data, error, loading, reload } = useAsync(listAllAlumnos, []);
+	const grupos = useAsync(listGrupos, []);
+	// Estado de la cuenta del portal de cada alumno (si falla, la lista se ve igual, sin ese dato).
+	const accesos = useAsync(listAccesos, []);
+	const porAlumno = new Map((accesos.data || []).map(acceso => [acceso.id_alumno, acceso]));
+	const [hojas, setHojas] = useState(false);
 	const [filters, setFilters] = useState(savedFilters);
-	const update = next => { savedFilters = next; setFilters(next); };
-	const alumnos = filterAlumnos(data, filters);
+	// Por bloques de 50: con cientos de alumnos la página sigue ligera; cambiar un filtro vuelve al primero.
+	const [visibles, setVisibles] = useState(BLOQUE);
+	const update = next => { savedFilters = next; setFilters(next); setVisibles(BLOQUE); };
+	const alumnos = sortAlumnos(filterAlumnos(data, filters), filters.orden);
+	const total = (data || []).length;
 
 	return (
 		<PanelPage
 			title="Alumnos"
 			wide
-			actions={<a className="button button--primary button--small" href={toHash('alumnos', 'nuevo')}><PlusIcon />Nuevo alumno</a>}
+			actions={(
+				<>
+					<button type="button" className="button button--secondary button--small" onClick={() => setHojas(true)}>Hojas de acceso</button>
+					<a className="button button--primary button--small" href={toHash('alumnos', 'nuevo')}><PlusIcon />Nuevo alumno</a>
+				</>
+			)}
 		>
-			<AlumnoFilters filters={filters} onChange={update} grados={gradosDe(data)} />
+			{hojas && <HojasAccesoDialog grupos={grupos.data} onClose={() => { setHojas(false); accesos.reload(); }} />}
+			<AlumnoFilters filters={filters} onChange={update} grupos={grupos.data} sinGrupo={(data || []).some(alumno => alumno.id_grupo == null)} showOrden />
 			{error && <LoadError message={describeApiError(error)} onRetry={reload} />}
 			{loading && !data && <Loading />}
 			{data && (
 				<>
-					<p className="muted" aria-live="polite">{alumnos.length} {alumnos.length === 1 ? 'alumno' : 'alumnos'}</p>
-					<AlumnoRows alumnos={alumnos} empty={data.length ? 'No hay alumnos con esos filtros.' : 'Aún no hay alumnos.'} />
+					<p className="muted" aria-live="polite">
+						{alumnos.length === total ? `${total} ${total === 1 ? 'alumno' : 'alumnos'}` : `${alumnos.length} de ${total} alumnos`}
+						{alumnos.length > visibles && ` · mostrando ${visibles}`}
+					</p>
+					<AlumnoRows alumnos={alumnos.slice(0, visibles)} detalle accesos={porAlumno}
+						empty={data.length ? 'No hay alumnos con esos filtros. Prueba con otro grupo o estado.' : (grupos.data && !grupos.data.length
+							? <>Primero crea un grupo en <a href={toHash('grupos', 'nuevo')}>Grupos</a>; después da de alta a sus alumnos.</>
+							: <>Aún no hay alumnos. <a href={toHash('alumnos', 'nuevo')}>Agrega el primero</a> y después imprime su credencial.</>
+						)} />
+					{alumnos.length > visibles && (
+						<button type="button" className="button button--secondary list-more" onClick={() => setVisibles(n => n + BLOQUE)}>
+							Mostrar {Math.min(BLOQUE, alumnos.length - visibles)} más
+						</button>
+					)}
 				</>
 			)}
 		</PanelPage>
@@ -56,8 +84,8 @@ function ListaAlumnos() {
 
 function NuevoAlumno() {
 	const { go } = usePanel();
-	const { data } = useAsync(listAllAlumnos, []);
-	const [form, setForm] = useState({ nombre: '', grado: '' });
+	const grupos = useAsync(listGrupos, []);
+	const [form, setForm] = useState({ nombre: '', idGrupo: '' });
 	const [errors, setErrors] = useState({});
 	const [message, setMessage] = useState('');
 	const [busy, setBusy] = useState(false);
@@ -70,7 +98,7 @@ function NuevoAlumno() {
 		if (Object.keys(local).length) return;
 		setBusy(true);
 		try {
-			const created = await createAlumno({ nombre: form.nombre.trim(), grado: form.grado.trim() });
+			const created = await createAlumno({ nombre: form.nombre.trim(), idGrupo: form.idGrupo });
 			go(toHash('alumnos', created.id), 'Alumno creado; ya puedes agregar su foto y sus tutores.');
 		} catch (error) {
 			if (error.status === 401) return;
@@ -85,10 +113,7 @@ function NuevoAlumno() {
 			<form className="card form" onSubmit={submit} noValidate>
 				<TextField label="Nombre completo" value={form.nombre} maxLength={150} autoComplete="off" required
 					error={errors.nombre} onChange={event => setForm({ ...form, nombre: event.target.value })} />
-				<TextField label="Grado y grupo (opcional)" value={form.grado} maxLength={20} list="grados" autoComplete="off"
-					hint="Por ejemplo, 3A." error={errors.grado}
-					onChange={event => setForm({ ...form, grado: event.target.value })} />
-				<datalist id="grados">{gradosDe(data).map(grado => <option key={grado} value={grado} />)}</datalist>
+				<GrupoSelect value={form.idGrupo} grupos={grupos} error={errors.idGrupo || errors.id_grupo} onChange={idGrupo => setForm({ ...form, idGrupo })} />
 				{message && <p className="form__error" role="alert">{message}</p>}
 				<button type="submit" className="button button--primary" disabled={busy}>{busy ? 'Creando…' : 'Crear'}</button>
 			</form>
@@ -108,7 +133,7 @@ function AlumnoDetalle({ id }) {
 	}
 
 	return (
-		<PanelPage title={alumno.nombre} eyebrow={alumno.grado ? `Alumno · grado ${alumno.grado}` : 'Alumno'} back={toHash('alumnos')} backLabel="Alumnos" wide>
+		<PanelPage title={alumno.nombre} eyebrow={alumno.grado ? `Alumno · grupo ${alumno.grado}` : 'Alumno sin grupo'} back={toHash('alumnos')} backLabel="Alumnos" wide>
 			<div className="columns">
 				<div className="stack">
 					<DatosCard alumno={alumno} onSaved={setData} />
@@ -117,6 +142,7 @@ function AlumnoDetalle({ id }) {
 				<div className="stack">
 					<TutoresCard alumno={alumno} onSaved={setData} />
 					<CredencialCard alumno={alumno} />
+					<PortalCard key={`${alumno.id}-${alumno.activo}`} alumno={alumno} />
 				</div>
 			</div>
 		</PanelPage>
@@ -125,7 +151,8 @@ function AlumnoDetalle({ id }) {
 
 function DatosCard({ alumno, onSaved }) {
 	const { notify } = usePanel();
-	const [form, setForm] = useState({ nombre: alumno.nombre, grado: alumno.grado || '' });
+	const grupos = useAsync(listGrupos, []);
+	const [form, setForm] = useState({ nombre: alumno.nombre, idGrupo: alumno.id_grupo ? String(alumno.id_grupo) : '' });
 	const [errors, setErrors] = useState({});
 	const [message, setMessage] = useState('');
 	const [busy, setBusy] = useState(false);
@@ -142,7 +169,7 @@ function DatosCard({ alumno, onSaved }) {
 		try {
 			const updated = await updateAlumno(alumno.id, changes);
 			onSaved(updated);
-			setForm({ nombre: updated.nombre, grado: updated.grado || '' });
+			setForm({ nombre: updated.nombre, idGrupo: updated.id_grupo ? String(updated.id_grupo) : '' });
 			notify('Cambios guardados.');
 		} catch (error) {
 			if (error.status === 401) return;
@@ -160,8 +187,8 @@ function DatosCard({ alumno, onSaved }) {
 			<form className="form" onSubmit={submit} noValidate>
 				<TextField label="Nombre completo" value={form.nombre} maxLength={150} autoComplete="off" required
 					error={errors.nombre} onChange={event => setForm({ ...form, nombre: event.target.value })} />
-				<TextField label="Grado y grupo" value={form.grado} maxLength={20} autoComplete="off" hint="Déjalo vacío si no aplica."
-					error={errors.grado} onChange={event => setForm({ ...form, grado: event.target.value })} />
+				<GrupoSelect value={form.idGrupo} grupos={grupos} actual={alumno.id_grupo} error={errors.idGrupo || errors.id_grupo}
+					onChange={idGrupo => setForm({ ...form, idGrupo })} />
 				{message && <p className="form__error" role="alert">{message}</p>}
 				<button type="submit" className="button button--primary" disabled={busy || !dirty}>{busy ? 'Guardando…' : 'Guardar'}</button>
 			</form>
@@ -216,12 +243,17 @@ function EstadoCard({ alumno, onSaved }) {
 	const active = isActive(alumno);
 
 	const change = async next => {
-		if (!next && !(await confirm({
+		const confirmado = await confirm(next ? {
+			title: `¿Reactivar a ${alumno.nombre}?`,
+			message: 'Su credencial vuelve a registrar asistencia y aparece otra vez en Credenciales y en los reportes.',
+			confirmLabel: 'Reactivar',
+		} : {
 			title: `¿Dar de baja a ${alumno.nombre}?`,
-			message: 'Su credencial dejará de funcionar y no contará en los reportes; puedes reactivarlo cuando quieras.',
+			message: 'Su credencial deja de funcionar, sale de Credenciales y pierde el acceso al portal. Sus asistencias y calificaciones pasadas se conservan en los reportes, marcadas como "baja". Puedes reactivarlo cuando quieras.',
 			confirmLabel: 'Dar de baja',
 			danger: true,
-		}))) return;
+		});
+		if (!confirmado) return;
 		setBusy(true);
 		setError('');
 		try {
@@ -324,7 +356,12 @@ function TutoresCard({ alumno, onSaved }) {
 
 			<form className="form form--inline-title" onSubmit={assign} noValidate>
 				<h3 className="subtitle">Asignar tutor</h3>
-				{padres.error && <p className="form__error" role="alert">{describeApiError(padres.error)}</p>}
+				{padres.error && (
+					<p className="form__error" role="alert">
+						{describeApiError(padres.error)}{' '}
+						<button type="button" className="button button--secondary button--small" onClick={padres.reload}>Reintentar</button>
+					</p>
+				)}
 				{padres.data && !padres.data.length ? (
 					<>
 						<p className="muted">Aún no hay tutores registrados.</p>
@@ -334,7 +371,7 @@ function TutoresCard({ alumno, onSaved }) {
 					<>
 						<SelectField label="Tutor" value={form.padre} error={errors.padre} disabled={!padres.data}
 							onChange={event => setForm({ ...form, padre: event.target.value })}>
-							<option value="">{padres.data ? (available.length ? 'Elige un tutor' : 'Todos los tutores ya están asignados') : 'Cargando…'}</option>
+							<option value="">{padres.data ? (available.length ? 'Elige un tutor' : 'Todos los tutores ya están asignados') : listaPendiente(padres.error)}</option>
 							{available.map(padre => <option key={padre.id} value={padre.id}>{padre.nombre}{padre.telefono ? ` · ${padre.telefono}` : ''}</option>)}
 						</SelectField>
 						<TextField label="Parentesco (opcional)" value={form.parentesco} maxLength={30} list="parentescos" autoComplete="off"

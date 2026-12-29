@@ -61,7 +61,8 @@ const filenameFrom = header => {
 // body: objeto (JSON) o FormData (archivos; el navegador pone el Content-Type con su boundary).
 // responseType 'blob': devuelve { blob, filename } (PDF o CSV); los errores siguen llegando en JSON.
 // accept: tipo de archivo esperado con responseType 'blob' (por defecto PDF).
-export const request = async (path, { method = 'GET', body, auth = true, query, responseType = 'json', accept = 'application/pdf' } = {}) => {
+// avisar401: false para cerrar sesión (un token ya vencido no debe mostrar "tu sesión terminó").
+export const request = async (path, { method = 'GET', body, auth = true, query, responseType = 'json', accept = 'application/pdf', avisar401 = true } = {}) => {
 	const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
 	const headers = { Accept: responseType === 'blob' ? `${accept}, application/json` : 'application/json' };
 	if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
@@ -92,7 +93,7 @@ export const request = async (path, { method = 'GET', body, auth = true, query, 
 	if (!json && response.status >= 500) throw new ApiError('network', 'Sin conexión');
 	const payload = json || {};
 
-	if (response.status === 401 && auth) {
+	if (response.status === 401 && auth && avisar401) {
 		session.clear();
 		unauthorizedListeners.forEach(listener => listener());
 	}

@@ -24,23 +24,9 @@ export default defineConfig(({ mode }) => {
 				// sw.js minificado y sin mensajes de depuración de Workbox en la consola.
 				mode: 'production',
 				includeAssets: ['icon.svg', 'logo-telebachillerato.png', 'favicon.ico', 'favicon-tbc.png', 'apple-touch-icon-180x180.png'],
-				manifest: {
-					name: 'Escáner de asistencia',
-					short_name: 'Asistencia',
-					description: 'Registra entradas y salidas con la credencial QR.',
-					lang: 'es',
-					start_url: '/',
-					display: 'standalone',
-					orientation: 'portrait',
-					background_color: '#f3f7ef',
-					theme_color: '#008544',
-					icons: [
-						{ src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
-						{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
-						{ src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
-						{ src: 'maskable-icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-					],
-				},
+				// El manifest lo sirve el backend con el nombre de la BD (/api/escuela/manifest.webmanifest; ver
+				// index.html), para que ningún nombre de escuela quede fijo al compilar.
+				manifest: false,
 				workbox: {
 					// Solo se guarda el cascarón; la API y las fotos siempre van a la red.
 					navigateFallbackDenylist: [/^\/api/, /^\/uploads/],

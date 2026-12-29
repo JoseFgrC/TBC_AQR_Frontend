@@ -1,9 +1,10 @@
 import { validatePassword } from './cuentas.js';
 import { ALGO_SALIO_MAL, DEMASIADOS_INTENTOS, SIN_CONEXION } from './textos.js';
 
-// Recuperar la contraseña con un código del bot de Telegram (ENDPOINTS_POSTMAN 10.x).
+// Recuperar la contraseña con un código al correo o del bot de Telegram (ENDPOINTS_POSTMAN 10.x).
 // El backend responde lo mismo exista o no la cuenta; la pantalla repite ese texto tal cual.
 export const REQUEST_MESSAGE = 'Si la cuenta existe y tiene Telegram, te llegó un código. ¿No te llegó? Pide ayuda al administrador del sistema.';
+export const REQUEST_MESSAGE_CORREO = 'Si la cuenta existe, te enviamos un código a su correo. Revisa también la carpeta de spam. ¿No te llegó? Pide ayuda al administrador del sistema.';
 export const RECOVER_HASH = '#/recuperar';
 export const CODE_LENGTH = 6;
 export const CODE_REQUIRED = 'Escribe los 6 números del código.';

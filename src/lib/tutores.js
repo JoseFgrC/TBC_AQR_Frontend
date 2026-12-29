@@ -10,8 +10,10 @@ export const telegramStatus = padre => {
 export const filterPadres = (padres, { search = '', telegram = '' } = {}) => {
 	const term = normalize(search.trim());
 	return (padres || []).filter(padre => {
-		if (telegram && telegramStatus(padre).kind !== telegram) return false;
-		return !term || normalize(`${padre.nombre} ${padre.telefono ?? ''}`).includes(term);
+		const kind = telegramStatus(padre).kind;
+		// 'vinculado' incluye a los que tienen los avisos desactivados ('pausado').
+		if (telegram === 'vinculado' ? kind === 'sin' : telegram && kind !== telegram) return false;
+		return !term || normalize(`${padre.nombre} ${padre.telefono ?? ''} ${padre.alumnos ?? ''}`).includes(term);
 	});
 };
 
@@ -27,5 +29,6 @@ export const validateChatId = value => {
 	const text = String(value || '').trim();
 	if (!text) return 'Escribe el chat ID de Telegram.';
 	if (text.length > 50) return 'Usa como máximo 50 caracteres.';
+	if (!/^-?\d{1,20}$/.test(text)) return 'El chat ID es un número (por ejemplo 123456789).';
 	return null;
 };

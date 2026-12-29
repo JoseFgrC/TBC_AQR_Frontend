@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeError, describeRegistro, describeRegistroLinea, describeSuccess } from './messages.js';
+import { confirmacionSalida, describeError, describeRegistro, describeRegistroLinea, describeSuccess } from './messages.js';
 
 const alumno = { id: 1, nombre: 'Juan Pérez López', grado: '3B', foto_url: null };
 const http = (message, data, status = 400) => ({ kind: 'http', status, message, data });
@@ -117,5 +117,20 @@ describe('describeRegistro / describeRegistroLinea (escáner e historial)', () =
 			.toBe('Entrada · 12:58');
 		expect(describeRegistroLinea({ tipo: 'entrada', estado: 'retardo', fecha_hora: '2026-10-09 13:23:00', hora_programada: null }))
 			.toBe('Retardo · 13:23');
+	});
+});
+
+describe('QR del celular y salida anticipada', () => {
+	it('mensajes claros para QR vencido, usado o con el portal desactivado', () => {
+		expect(describeError({ status: 400, message: 'QR del celular vencido: pide al alumno que lo actualice' }).title).toBe('El QR del celular ya venció');
+		expect(describeError({ status: 400, message: 'Este QR del celular ya se usó: espera a que cambie' }).title).toBe('Este QR ya se usó');
+		expect(describeError({ status: 400, message: 'El acceso del alumno al portal está desactivado: usa su credencial impresa', data: { alumno: { nombre: 'Ana López' } } }).title)
+			.toBe('Ana no puede usar el QR del celular');
+	});
+	it('409 confirmar_salida -> pregunta con el QR de confirmación (o el leído con la credencial impresa)', () => {
+		const error = { status: 409, data: { confirmar_salida: true, alumno: { nombre: 'Ana López' }, hora_salida: '18:00', entrada: '13:00' } };
+		expect(confirmacionSalida(error, 'qrAna')).toMatchObject({ title: '¿Registrar SALIDA anticipada de Ana López?', token: 'qrAna' });
+		expect(confirmacionSalida({ ...error, data: { ...error.data, token_confirmacion: 'A1.x' } }, 'A1.y').token).toBe('A1.x');
+		expect(confirmacionSalida({ status: 400, data: {} }, 'x')).toBeNull();
 	});
 });

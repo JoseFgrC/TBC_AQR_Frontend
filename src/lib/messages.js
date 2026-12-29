@@ -56,6 +56,20 @@ export const describeSuccess = ({ alumno, asistencia }) => {
 	return { ...base, title: `¡Hasta mañana, ${name}!`, subtitle: `Salió · ${time}` };
 };
 
+// 409 de una salida antes de la hora: el escáner pregunta antes de registrarla (nunca una salida sin querer).
+// Con el QR del celular el backend manda token_confirmacion (el original pudo vencer mientras se confirma).
+export const confirmacionSalida = (error, tokenLeido) => {
+	if (error?.status !== 409 || !error.data?.confirmar_salida) return null;
+	const alumno = error.data.alumno || null;
+	return {
+		alumno,
+		title: `¿Registrar SALIDA anticipada de ${alumno?.nombre ?? 'este alumno'}?`,
+		subtitle: error.data.hora_salida ? `Su salida es a las ${error.data.hora_salida}.` : 'Aún no es su hora de salida.',
+		detail: error.data.entrada ? `Entró a las ${error.data.entrada}. Se avisará a su familia.` : 'Se avisará a su familia.',
+		token: error.data.token_confirmacion || tokenLeido,
+	};
+};
+
 // Errores de la API -> lenguaje humano. Si el QR es de un alumno, el backend manda
 // data.alumno y data.salida_permitida_desde; el mensaje solo se usa para saber qué pasó.
 export const describeError = error => {
@@ -76,6 +90,9 @@ export const describeError = error => {
 	if (/ya registró su entrada y su salida/i.test(message)) {
 		return notice(`${who} ya completó su día`, 'Su entrada y su salida ya están registradas.');
 	}
+	if (/QR del celular vencido/i.test(message)) return notice('El QR del celular ya venció', 'Pide al alumno que espere a que se actualice y vuelve a escanear.');
+	if (/QR del celular ya se usó/i.test(message)) return notice('Este QR ya se usó', 'Espera a que cambie en el celular del alumno.');
+	if (/portal está desactivado/i.test(message)) return notice(`${who} no puede usar el QR del celular`, 'Su acceso al portal está desactivado: usa su credencial impresa.');
 	if (/QR no reconocido/i.test(message)) return notice('No reconocemos esta credencial', 'Puede ser una versión anterior.');
 	if (/Alumno inactivo/i.test(message)) return notice('Credencial sin alumno activo', 'El alumno está dado de baja.');
 	if (error?.status === 429) return notice('Vas muy rápido', 'Espera un momento.');

@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import {
-	descargarCredencialPdf, descargarLotePdf, getAlumno, getCredencial, historialCredencial, listAllAlumnos, regenerarCredencial,
+	descargarCredencialPdf, descargarLotePdf, getAlumno, getCredencial, historialCredencial, listAllAlumnos, listGrupos, regenerarCredencial,
 } from '../api/endpoints.js';
 import { safeImageDataUrl } from '../api/client.js';
 import { useConfirm } from '../components/Dialog.jsx';
 import { SelectField } from '../components/Field.jsx';
 import { DownloadIcon, RefreshIcon } from '../components/icons.jsx';
-import { filterAlumnos, gradosDe, isActive } from '../lib/alumnos.js';
+import { filterAlumnos, isActive } from '../lib/alumnos.js';
+import { nombreDe, opcionesGrupo } from '../lib/grupos.js';
 import { describeApiError } from '../lib/apiErrors.js';
 import { formatDateTime } from '../lib/format.js';
 import { toHash } from '../lib/route.js';
@@ -24,43 +25,52 @@ export default function Credenciales({ params }) {
 	return <ListaCredenciales />;
 }
 
-let savedFilters = { search: '', grado: '', estado: 'activos' };
+// Solo alumnos activos: a los dados de baja no se les imprime ni regenera la credencial.
+let savedFilters = { search: '', grupo: '', estado: 'activos' };
 
 function ListaCredenciales() {
 	const { data, error, loading, reload } = useAsync(listAllAlumnos, []);
+	const grupos = useAsync(listGrupos, []);
 	const [filters, setFilters] = useState(savedFilters);
 	const update = next => { savedFilters = next; setFilters(next); };
 
 	return (
 		<PanelPage title="Credenciales" wide>
 			<div className="columns columns--aside">
-				<LoteCard grados={gradosDe((data || []).filter(isActive))} />
+				<LoteCard activos={(data || []).filter(isActive)} grupos={grupos.data} />
 				<section className="stack" aria-labelledby="por-alumno">
 					<h2 className="section-title" id="por-alumno">Credencial de un alumno</h2>
-					<AlumnoFilters filters={filters} onChange={update} grados={gradosDe(data)} />
+					<AlumnoFilters filters={filters} onChange={update} grupos={grupos.data} showEstado={false} />
 					{error && <LoadError message={describeApiError(error)} onRetry={reload} />}
 					{loading && !data && <Loading />}
-					{data && <AlumnoRows alumnos={filterAlumnos(data, filters)} section="credenciales" />}
+					{data && <AlumnoRows alumnos={filterAlumnos(data, { ...filters, estado: 'activos' })} section="credenciales"
+						empty={data.some(isActive) ? 'No hay alumnos activos con esos filtros. Los dados de baja no tienen credencial.'
+							: <>Aún no hay alumnos activos. <a href={toHash('alumnos', 'nuevo')}>Da de alta al primero</a> (antes, crea su grupo).</>} />}
 				</section>
 			</div>
 		</PanelPage>
 	);
 }
 
-function LoteCard({ grados }) {
-	const [grado, setGrado] = useState('');
+// Cuántas credenciales salen (8 por hoja) antes de descargar, para que se vea qué se va a imprimir.
+function LoteCard({ activos, grupos }) {
+	const [grupo, setGrupo] = useState('');
 	const { download, busy, error } = useDownload();
+	const nombre = nombreDe(grupos, grupo);
+	const total = activos.filter(alumno => !grupo || String(alumno.id_grupo) === grupo).length;
+	const hojas = Math.ceil(total / 8);
 	return (
 		<section className="card form" aria-labelledby="lote-title">
 			<h2 className="card__title" id="lote-title">Imprimir un grupo</h2>
 			<p className="muted">8 por hoja carta, solo alumnos activos.</p>
-			<SelectField label="Grupo" value={grado} onChange={event => setGrado(event.target.value)}>
-				<option value="">Todos los alumnos activos</option>
-				{grados.map(item => <option key={item} value={item}>Grado {item}</option>)}
+			<SelectField label="Grupo" value={grupo} onChange={event => setGrupo(event.target.value)}>
+				<option value="">Todos los grupos</option>
+				{opcionesGrupo(grupos).map(item => <option key={item.id} value={item.id}>{item.nombre}</option>)}
 			</SelectField>
-			<button type="button" className="button button--primary" disabled={busy}
-				onClick={() => download(() => descargarLotePdf(grado), grado ? `credenciales-${grado}.pdf` : 'credenciales.pdf')}>
-				<DownloadIcon />{busy ? 'Preparando PDF…' : 'Descargar PDF'}
+			<p className="muted" aria-live="polite">{total ? `${total} ${total === 1 ? 'credencial' : 'credenciales'} en ${hojas} ${hojas === 1 ? 'hoja' : 'hojas'}` : 'No hay alumnos activos en este grupo.'}</p>
+			<button type="button" className="button button--primary" disabled={busy || !total}
+				onClick={() => download(() => descargarLotePdf(grupo), nombre ? `credenciales-${nombre}.pdf` : 'credenciales.pdf')}>
+				<DownloadIcon />{busy ? 'Preparando PDF…' : nombre ? `Descargar PDF de ${nombre}` : 'Descargar PDF de todos'}
 			</button>
 			<p className="field__hint">{PRINT_HINT}</p>
 			{error && <p className="form__error" role="alert">{error}</p>}
@@ -84,7 +94,7 @@ function CredencialDetalle({ id }) {
 	if (!data) {
 		return (
 			<PanelPage title="Credencial" back={toHash('credenciales')} backLabel="Credenciales">
-				{error ? <LoadError message={describeApiError(error)} onRetry={error.status === 404 ? null : reload} /> : loading && <Loading />}
+				{error ? <LoadError message={describeApiError(error)} onRetry={[404, 409].includes(error.status) ? null : reload} /> : loading && <Loading />}
 			</PanelPage>
 		);
 	}
@@ -116,7 +126,7 @@ function CredencialDetalle({ id }) {
 	};
 
 	return (
-		<PanelPage title={alumno.nombre} eyebrow={alumno.grado ? `Credencial · grado ${alumno.grado}` : 'Credencial'}
+		<PanelPage title={alumno.nombre} eyebrow={alumno.grado ? `Credencial · grupo ${alumno.grado}` : "Credencial"}
 			back={toHash('credenciales')} backLabel="Credenciales" wide>
 			{!isActive(alumno) && (
 				<p className="notice notice--warning">Alumno dado de baja: su QR no registra asistencia.</p>

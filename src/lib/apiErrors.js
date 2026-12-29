@@ -5,6 +5,7 @@ import { ALGO_SALIO_MAL, DEMASIADOS_INTENTOS, SESION_TERMINO, SIN_CONEXION } fro
 const FIELD_MESSAGES = [
 	[/^Campo requerido$/i, 'Este dato es obligatorio.'],
 	[/^Email inválido$/i, 'Revisa el correo; parece incompleto.'],
+	[/contraseña muy común|fácil de adivinar/i, 'Esa contraseña es muy fácil de adivinar; usa una frase propia.'],
 	[/^Mínimo (\d+) caracteres$/i, (_, n) => `Escribe al menos ${n} caracteres.`],
 	[/^Máximo (\d+) caracteres$/i, (_, n) => `Usa como máximo ${n} caracteres.`],
 	[/^Formato HH:MM/i, 'Escribe la hora completa, por ejemplo 13:00.'],
@@ -40,6 +41,8 @@ export const fieldErrors = (error, aliases = {}) => {
 // Mensajes del backend que vale la pena reescribir; el resto ya está en español claro
 // ("Alumno no encontrado", "La foto debe ser JPG o PNG", "La contraseña actual no es correcta").
 const KNOWN = [
+	[/actualización de la base de datos/i, 'El sistema necesita una actualización de la base de datos; avisa al administrador.'],
+	[/dado de baja: su credencial/i, 'Este alumno está dado de baja: su credencial no se imprime ni se regenera. Reactívalo en Alumnos si regresa.'],
 	[/Telegram no está configurado/i, 'Telegram no está disponible; avisa al administrador del sistema.'],
 	[/valor duplicado/i, 'Ese dato ya está registrado en otro lugar.'],
 	[/El email ya está registrado/i, 'Ya existe una cuenta con ese correo.'],

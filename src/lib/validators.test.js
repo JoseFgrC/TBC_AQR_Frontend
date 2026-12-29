@@ -3,9 +3,9 @@ import { isDate, isTime, validateAlumno, validateHorarioEspecial, validatePhoto,
 
 describe('validadores (mismas reglas que el backend)', () => {
 	it('alumno', () => {
-		expect(validateAlumno({ nombre: '  ', grado: '' })).toEqual({ nombre: 'Escribe el nombre del alumno.' });
-		expect(validateAlumno({ nombre: 'Ana', grado: 'x'.repeat(21) })).toEqual({ grado: 'Usa como máximo 20 caracteres.' });
-		expect(validateAlumno({ nombre: 'Ana', grado: '3B' })).toEqual({});
+		expect(validateAlumno({ nombre: '  ', idGrupo: '3' })).toEqual({ nombre: 'Escribe el nombre del alumno.' });
+		expect(validateAlumno({ nombre: 'Ana', idGrupo: '' })).toEqual({ idGrupo: 'Elige el grupo.' });
+		expect(validateAlumno({ nombre: 'Ana', idGrupo: '3' })).toEqual({});
 	});
 	it('tutor asignado', () => {
 		expect(validateTutorAsignado({ padre: '', parentesco: '' })).toEqual({ padre: 'Elige un tutor.' });

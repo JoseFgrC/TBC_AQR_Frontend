@@ -14,25 +14,31 @@ export default function Viewfinder({ onScan, hint }) {
 	onScanRef.current = onScan;
 
 	useEffect(() => {
-		const scanner = new QrScanner(videoRef.current, result => onScanRef.current(result.data), {
-			preferredCamera: 'environment',
-			maxScansPerSecond: 8,
-			returnDetailedScanResult: true,
-		});
-		scannerRef.current = scanner;
 		let cancelled = false;
-
-		scanner.start()
-			.then(async () => {
-				if (cancelled) return;
-				setStatus('ready');
-				setHasFlash(await scanner.hasFlash().catch(() => false));
-			})
-			.catch(() => !cancelled && setStatus('denied'));
+		let scanner = null;
+		// Se arranca en el siguiente turno: en <StrictMode> (desarrollo) el efecto se monta y se limpia
+		// al instante; así ese primer montaje no llega a abrir la cámara y su destroy() no deja en negro
+		// el <video> del escáner que sí queda.
+		const timer = setTimeout(() => {
+			scanner = new QrScanner(videoRef.current, result => onScanRef.current(result.data), {
+				preferredCamera: 'environment',
+				maxScansPerSecond: 8,
+				returnDetailedScanResult: true,
+			});
+			scannerRef.current = scanner;
+			scanner.start()
+				.then(async () => {
+					if (cancelled) return;
+					setStatus('ready');
+					setHasFlash(await scanner.hasFlash().catch(() => false));
+				})
+				.catch(() => !cancelled && setStatus('denied'));
+		}, 0);
 
 		return () => {
 			cancelled = true;
-			scanner.destroy();
+			clearTimeout(timer);
+			scanner?.destroy();
 			scannerRef.current = null;
 		};
 	}, [attempt]);

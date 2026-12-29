@@ -41,12 +41,12 @@ function ListaTutores() {
 			actions={<a className="button button--primary button--small" href={toHash('tutores', 'nuevo')}><PlusIcon />Nuevo tutor</a>}>
 			<div className="card filters" role="search">
 				<TextField label="Buscar" type="search" value={filters.search} onChange={update('search')}
-					placeholder="Nombre o teléfono" autoComplete="off" className="filters__search" />
+					placeholder="Nombre, teléfono o alumno" autoComplete="off" className="filters__search" />
 				<SelectField label="Telegram" value={filters.telegram} onChange={update('telegram')}>
 					<option value="">Todos</option>
-					<option value="activo">Recibe avisos</option>
-					<option value="pausado">Avisos pausados</option>
-					<option value="sin">Sin Telegram</option>
+					<option value="vinculado">Telegram vinculado</option>
+					<option value="sin">Sin vincular</option>
+					<option value="pausado">Avisos desactivados</option>
 				</SelectField>
 			</div>
 			{error && <LoadError message={describeApiError(error)} onRetry={reload} />}
@@ -65,7 +65,7 @@ function ListaTutores() {
 												<span className="row__title">{padre.nombre}</span>
 												<span className="row__meta">
 													<span className={`dot dot--${status.kind === 'activo' ? 'green' : status.kind === 'pausado' ? 'orange' : 'yellow'}`} aria-hidden="true" />
-													<span>{status.label} · {alumnosLabel(padre.total_alumnos)}{padre.telefono ? ` · ${padre.telefono}` : ''}</span>
+													<span>{status.label} · {padre.alumnos || alumnosLabel(padre.total_alumnos)}{padre.telefono ? ` · ${padre.telefono}` : ''}</span>
 												</span>
 											</span>
 											<span className="row__chevron"><ChevronIcon /></span>
@@ -75,7 +75,13 @@ function ListaTutores() {
 							})}
 						</ul>
 					) : (
-						<p className="card muted">{data.length ? 'No hay tutores con esos filtros.' : 'Aún no hay tutores.'}</p>
+						data.length ? <p className="card muted">No hay tutores con esos filtros. Prueba con «Todos» o borra la búsqueda.</p> : (
+							<div className="card empty">
+								<p className="card__title">Aún no hay tutores</p>
+								<p className="muted">Agrega a la mamá, el papá o quien recibe los avisos. Después genera su enlace de Telegram para que le lleguen las entradas y salidas de su alumno.</p>
+								<a className="button button--primary" href={toHash('tutores', 'nuevo')}><PlusIcon />Nuevo tutor</a>
+							</div>
+						)
 					)}
 				</>
 			)}

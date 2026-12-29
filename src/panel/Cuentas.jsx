@@ -1,51 +1,77 @@
 import { useEffect, useRef, useState } from 'react';
-import { safeImageDataUrl, session } from '../api/client.js';
+import { safeImageDataUrl } from '../api/client.js';
 import {
-	cambiarPassword, crearEnlaceMiTelegram, desvincularMiTelegram, getMiTelegram, listUsuarios, registrarEscaner, restablecerPassword, setEstadoUsuario,
+	cerrarSesionesUsuario, crearEnlaceMiTelegram, generarPasswordTemporal, renombrarUsuario, desvincularMiTelegram, getMiTelegram, listUsuarios, registrarEscaner, setEstadoUsuario,
 } from '../api/endpoints.js';
-import { useConfirm } from '../components/Dialog.jsx';
+import Avatar from '../components/Avatar.jsx';
+import { Dialog, useConfirm } from '../components/Dialog.jsx';
 import { PasswordField, Switch, TextField } from '../components/Field.jsx';
 import { ChevronIcon, PlusIcon } from '../components/icons.jsx';
 import { describeApiError, fieldErrors } from '../lib/apiErrors.js';
-import { isActiva, validateCambioPassword, validateCuenta, validatePassword } from '../lib/cuentas.js';
+import { isActiva, validateCuenta } from '../lib/cuentas.js';
 import { copyText } from '../lib/clipboard.js';
 import { formatDateTime, hhmm } from '../lib/format.js';
 import { isTelegramLink } from '../lib/recuperacion.js';
 import { toHash } from '../lib/route.js';
 import { useAsync } from '../lib/useAsync.js';
+import { nombreEscuela, useEscuela } from '../lib/escuela.js';
 import { usePanel } from './context.js';
 import PanelPage, { LoadError, Loading } from './PanelPage.jsx';
-import { NO_SE_PUDO_COPIAR, PASSWORD_CAMBIADA, PASSWORD_HINT } from '../lib/textos.js';
+import { NO_SE_PUDO_COPIAR, PASSWORD_HINT } from '../lib/textos.js';
 
 export default function Cuentas({ params }) {
 	const [first] = params;
 	if (first === 'nueva') return <NuevaCuenta />;
-	if (first === 'mi-cuenta') return <MiCuenta />;
 	if (/^\d+$/.test(first || '')) return <CuentaDetalle key={first} id={Number(first)} />;
 	return <ListaCuentas />;
 }
 
 function ListaCuentas() {
 	const { user } = usePanel();
+	const escuela = useEscuela();
 	const { data, error, loading, reload } = useAsync(listUsuarios, []);
 	const escaneres = (data || []).filter(cuenta => cuenta.rol === 'escaner');
 
+	// Como Ajustes del iPhone: tú arriba y luego secciones agrupadas.
 	return (
-		<PanelPage title="Cuentas" wide
-			actions={<a className="button button--primary button--small" href={toHash('cuentas', 'nueva')}><PlusIcon />Nueva cuenta</a>}>
-			<div className="columns columns--aside">
-				<div className="stack">
-					<section className="card" aria-labelledby="mi-cuenta-title">
-						<h2 className="card__title" id="mi-cuenta-title">Mi cuenta</h2>
-						<p className="row__title">{user?.nombre}</p>
-						<p className="muted card__lead">{user?.email}</p>
-						<a className="button button--secondary button--small" href={toHash('cuentas', 'mi-cuenta')}>Cambiar mi contraseña</a>
-					</section>
+		<PanelPage title="Cuentas">
+			<div className="stack ajustes">
+				<a className="card ajustes__yo" href={toHash('perfil')}>
+					<Avatar name={user?.nombre} size={64} />
+					<span className="ajustes__yo-texto">
+						<span className="ajustes__yo-nombre">{user?.nombre}</span>
+						<span className="ajustes__yo-correo">{user?.email}</span>
+						<span className="ajustes__yo-link">Mi perfil</span>
+					</span>
+					<span className="row__chevron"><ChevronIcon /></span>
+				</a>
+
+				<section aria-labelledby="escuela-title">
+					<h2 className="ajustes__titulo" id="escuela-title">Escuela</h2>
+					<ul className="card list">
+						<li>
+							<a className="row" href={toHash('escuela')}>
+								<span className="row__text">
+									<span className="row__title">Datos de la escuela</span>
+									<span className="row__meta">{nombreEscuela(escuela)}</span>
+								</span>
+								<span className="row__chevron"><ChevronIcon /></span>
+							</a>
+						</li>
+					</ul>
+				</section>
+
+				<section aria-labelledby="seguridad-title">
+					<h2 className="ajustes__titulo" id="seguridad-title">Seguridad</h2>
 					<MiTelegram />
-				</div>
-				<section className="stack" aria-labelledby="personal-title">
-					<h2 className="section-title" id="personal-title">Personal de entrada</h2>
-					<p className="muted">Solo pueden escanear y ver el horario del día.</p>
+				</section>
+
+				<section aria-labelledby="personal-title">
+					<div className="ajustes__encabezado">
+						<h2 className="ajustes__titulo" id="personal-title">Personal de entrada</h2>
+						<a className="button button--plain button--small" href={toHash('cuentas', 'nueva')}><PlusIcon />Nueva cuenta</a>
+					</div>
+					<p className="muted ajustes__nota">Solo pueden escanear y ver el horario del día.</p>
 					{error && <LoadError message={describeApiError(error)} onRetry={reload} />}
 					{loading && !data && <Loading />}
 					{data && (escaneres.length ? (
@@ -53,11 +79,13 @@ function ListaCuentas() {
 							{escaneres.map(cuenta => (
 								<li key={cuenta.id}>
 									<a className="row" href={toHash('cuentas', cuenta.id)}>
+										<Avatar name={cuenta.nombre} size={40} />
 										<span className="row__text">
 											<span className="row__title">{cuenta.nombre}</span>
 											<span className="row__meta">
-												<span>{cuenta.email}</span>
-												{!isActiva(cuenta) && <span className="badge">Desactivada</span>}
+												<span>{cuenta.ultimo_acceso ? `Último acceso: ${formatDateTime(cuenta.ultimo_acceso)}` : 'Nunca ha entrado'}</span>
+												<span className={`badge ${isActiva(cuenta) ? 'badge--ok' : ''}`}>{isActiva(cuenta) ? 'Activa' : 'Desactivada'}</span>
+												{Number(cuenta.debe_cambiar_password) === 1 && <span className="badge badge--warning">Contraseña temporal</span>}
 											</span>
 										</span>
 										<span className="row__chevron"><ChevronIcon /></span>
@@ -65,7 +93,7 @@ function ListaCuentas() {
 								</li>
 							))}
 						</ul>
-					) : <p className="card muted">Aún no hay cuentas de personal de entrada.</p>)}
+					) : <p className="card muted">Aún no hay cuentas de personal de entrada. <a href={toHash('cuentas', 'nueva')}>Crea la primera</a>.</p>)}
 				</section>
 			</div>
 		</PanelPage>
@@ -319,13 +347,19 @@ function CuentaDetalle({ id }) {
 						<h2 className="card__title" id="datos-cuenta">Datos</h2>
 						<dl className="facts">
 							<div><dt>Correo</dt><dd>{cuenta.email}</dd></div>
+							<div><dt>Rol</dt><dd>Personal de entrada (escáner)</dd></div>
 							<div><dt>Creada</dt><dd>{formatDateTime(cuenta.creado_en)}</dd></div>
+							<div><dt>Último acceso</dt><dd>{cuenta.ultimo_acceso ? formatDateTime(cuenta.ultimo_acceso) : 'Nunca ha entrado'}</dd></div>
 							<div><dt>Contraseña cambiada</dt><dd>{cuenta.password_cambiado_en ? formatDateTime(cuenta.password_cambiado_en) : 'Nunca'}</dd></div>
 						</dl>
 					</section>
 					<EstadoCuenta cuenta={cuenta} onSaved={activo => setData(current => ({ ...current, activo }))} />
+					<SesionesCard cuenta={cuenta} />
 				</div>
-				<RestablecerCard cuenta={cuenta} />
+				<div className="stack">
+					<NombreCuenta cuenta={cuenta} onSaved={nombre => setData(current => ({ ...current, nombre }))} />
+					<RestablecerCard cuenta={cuenta} onSaved={() => setData(current => ({ ...current, debe_cambiar_password: 1 }))} />
+				</div>
 			</div>
 		</PanelPage>
 	);
@@ -368,89 +402,134 @@ function EstadoCuenta({ cuenta, onSaved }) {
 	);
 }
 
-function RestablecerCard({ cuenta }) {
+// Celular perdido o alguien más conoce la contraseña: cierra la sesión en todos sus dispositivos.
+function SesionesCard({ cuenta }) {
 	const { notify } = usePanel();
-	const [password, setPassword] = useState('');
-	const [error, setError] = useState('');
-	const [message, setMessage] = useState('');
+	const confirm = useConfirm();
 	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState('');
 
-	const submit = async event => {
-		event.preventDefault();
-		const problem = validatePassword(password);
-		setError(problem || '');
-		setMessage('');
-		if (problem) return;
+	const cerrar = async () => {
+		if (!(await confirm({
+			title: `¿Cerrar todas las sesiones de ${cuenta.nombre}?`,
+			message: 'Se cierra en todos los celulares donde esté abierta. Para volver a escanear tendrá que iniciar sesión otra vez.',
+			confirmLabel: 'Cerrar sesiones',
+			danger: true,
+		}))) return;
 		setBusy(true);
+		setError('');
 		try {
-			await restablecerPassword(cuenta.id, password);
-			setPassword('');
-			notify(`Contraseña restablecida. Compártela con ${cuenta.nombre}; sus sesiones abiertas se cerraron.`);
+			await cerrarSesionesUsuario(cuenta.id);
+			notify('Listo: se cerraron todas sus sesiones.');
 		} catch (err) {
-			if (err.status === 401) return;
-			setError(fieldErrors(err).password || '');
-			setMessage(describeApiError(err));
+			if (err.status !== 401) setError(describeApiError(err));
 		} finally {
 			setBusy(false);
 		}
 	};
 
 	return (
-		<section className="card" aria-labelledby="restablecer-title">
-			<h2 className="card__title" id="restablecer-title">Restablecer contraseña</h2>
-			<form className="form" onSubmit={submit} noValidate>
-				<p className="muted">Escribe una nueva y compártela con la persona; se cerrarán sus sesiones.</p>
-				<PasswordField label="Contraseña nueva" value={password} maxLength={100} autoComplete="new-password"
-					hint={PASSWORD_HINT} error={error} onChange={event => setPassword(event.target.value)} />
-				{message && <p className="form__error" role="alert">{message}</p>}
-				<button type="submit" className="button button--primary" disabled={busy}>{busy ? 'Guardando…' : 'Restablecer'}</button>
-			</form>
+		<section className="card" aria-labelledby="sesiones-cuenta">
+			<h2 className="card__title" id="sesiones-cuenta">Sesiones</h2>
+			<p className="muted card__lead">Úsalo si se perdió un celular o si alguien más conoce la contraseña.</p>
+			<button type="button" className="button button--danger-outline" onClick={cerrar} disabled={busy}>
+				{busy ? 'Cerrando…' : 'Cerrar todas las sesiones'}
+			</button>
+			{error && <p className="form__error" role="alert">{error}</p>}
 		</section>
 	);
 }
 
-function MiCuenta() {
-	const { go, user } = usePanel();
-	const [form, setForm] = useState({ actual: '', nueva: '', confirmar: '' });
-	const [errors, setErrors] = useState({});
-	const [message, setMessage] = useState('');
+function NombreCuenta({ cuenta, onSaved }) {
+	const { notify } = usePanel();
+	const [nombre, setNombre] = useState(cuenta.nombre);
+	const [error, setError] = useState('');
 	const [busy, setBusy] = useState(false);
-	const set = key => event => setForm({ ...form, [key]: event.target.value });
+	const dirty = nombre.trim() !== cuenta.nombre;
 
 	const submit = async event => {
 		event.preventDefault();
-		const local = validateCambioPassword(form);
-		setErrors(local);
-		setMessage('');
-		if (Object.keys(local).length) return;
+		if (!nombre.trim()) { setError('Escribe el nombre de la persona o del puesto.'); return; }
+		setError('');
+		if (!dirty) return;
 		setBusy(true);
 		try {
-			const data = await cambiarPassword(form.actual, form.nueva);
-			// El token anterior deja de servir: se guarda el nuevo para seguir con la sesión.
-			session.save(data.accessToken, data.user);
-			go(toHash('cuentas'), PASSWORD_CAMBIADA);
-		} catch (error) {
-			if (error.status === 401) return;
-			const fields = fieldErrors(error, { password_actual: 'actual', password_nueva: 'nueva' });
-			if (/contraseña actual no es correcta/i.test(error.message)) fields.actual = 'La contraseña actual no es correcta.';
-			setErrors(fields);
-			setMessage(fields.actual && Object.keys(fields).length === 1 ? '' : describeApiError(error));
+			const actualizada = await renombrarUsuario(cuenta.id, nombre.trim());
+			onSaved(actualizada.nombre);
+			setNombre(actualizada.nombre);
+			notify('Nombre actualizado.');
+		} catch (err) {
+			if (err.status !== 401) setError(fieldErrors(err).nombre || describeApiError(err));
+		} finally {
 			setBusy(false);
 		}
 	};
 
 	return (
-		<PanelPage title="Cambiar mi contraseña" eyebrow={user?.email} back={toHash('cuentas')} backLabel="Cuentas">
-			<form className="card form" onSubmit={submit} noValidate>
-				<input type="text" autoComplete="username" value={user?.email || ''} readOnly hidden />
-				<PasswordField label="Contraseña actual" value={form.actual} autoComplete="current-password" error={errors.actual} onChange={set('actual')} />
-				<PasswordField label="Contraseña nueva" value={form.nueva} maxLength={100} autoComplete="new-password" hint={PASSWORD_HINT}
-					error={errors.nueva} onChange={set('nueva')} />
-				<PasswordField label="Repite la contraseña nueva" value={form.confirmar} maxLength={100} autoComplete="new-password"
-					error={errors.confirmar} onChange={set('confirmar')} />
-				{message && <p className="form__error" role="alert">{message}</p>}
-				<button type="submit" className="button button--primary" disabled={busy}>{busy ? 'Guardando…' : 'Cambiar contraseña'}</button>
+		<section className="card" aria-labelledby="nombre-cuenta">
+			<h2 className="card__title" id="nombre-cuenta">Nombre</h2>
+			<form className="form" onSubmit={submit} noValidate>
+				<TextField label="Nombre de la persona o del puesto" value={nombre} maxLength={100} autoComplete="off" error={error} onChange={event => setNombre(event.target.value)} />
+				<button type="submit" className="button button--secondary" disabled={busy || !dirty}>{busy ? 'Guardando…' : 'Guardar nombre'}</button>
 			</form>
-		</PanelPage>
+		</section>
+	);
+}
+
+// La directora no inventa ni conoce la contraseña: el servidor genera una temporal que se ve una sola
+// vez; al entrar, la persona debe crear la suya.
+function RestablecerCard({ cuenta, onSaved }) {
+	const confirm = useConfirm();
+	const [temporal, setTemporal] = useState('');
+	const [copiada, setCopiada] = useState(false);
+	const [message, setMessage] = useState('');
+	const [busy, setBusy] = useState(false);
+
+	const generar = async () => {
+		if (!(await confirm({
+			title: `¿Restablecer la contraseña de ${cuenta.nombre}?`,
+			message: 'Se genera una contraseña temporal que verás una sola vez. Sus sesiones se cierran y, al entrar, tendrá que crear una nueva.',
+			confirmLabel: 'Generar contraseña temporal',
+		}))) return;
+		setBusy(true);
+		setMessage('');
+		try {
+			const { password_temporal: nueva } = await generarPasswordTemporal(cuenta.id);
+			setCopiada(false);
+			setTemporal(nueva);
+			onSaved();
+		} catch (err) {
+			if (err.status !== 401) setMessage(describeApiError(err));
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	const copiar = async () => {
+		const ok = await copyText(temporal);
+		setCopiada(ok);
+		if (!ok) setMessage(NO_SE_PUDO_COPIAR);
+	};
+
+	return (
+		<section className="card" aria-labelledby="restablecer-title">
+			<h2 className="card__title" id="restablecer-title">Contraseña</h2>
+			<p className="muted card__lead">Si la olvidó, genera una temporal y compártela en persona. Al entrar tendrá que crear la suya.</p>
+			{Number(cuenta.debe_cambiar_password) === 1 && !temporal && <p className="notice notice--warning">Tiene una contraseña temporal sin cambiar.</p>}
+			<button type="button" className="button button--secondary" onClick={generar} disabled={busy}>{busy ? 'Generando…' : 'Generar contraseña temporal'}</button>
+			{message && <p className="form__error" role="alert">{message}</p>}
+			{temporal && (
+				<Dialog title="Contraseña temporal" onClose={() => setTemporal('')}>
+					<div className="dialog__body">
+						<p className="dialog__message">Compártela con {cuenta.nombre}. Solo se muestra esta vez.</p>
+						<dl className="codigo"><div><dt>Correo</dt><dd className="codigo__correo">{cuenta.email}</dd></div><div><dt>Contraseña temporal</dt><dd className="codigo__valor">{temporal}</dd></div></dl>
+						<div className="dialog__actions">
+							<button type="button" className="button button--secondary" onClick={copiar}>{copiada ? 'Copiada ✓' : 'Copiar'}</button>
+							<button type="button" className="button button--primary" onClick={() => setTemporal('')} autoFocus>Listo</button>
+						</div>
+					</div>
+				</Dialog>
+			)}
+		</section>
 	);
 }

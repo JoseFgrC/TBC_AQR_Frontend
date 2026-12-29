@@ -4,6 +4,7 @@ import App from './App.jsx';
 import './styles/tokens.css';
 import './styles/app.css';
 import './styles/panel.css';
+import './styles/portal.css';
 
 createRoot(document.getElementById('root')).render(
 	<StrictMode>

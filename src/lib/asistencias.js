@@ -1,5 +1,5 @@
 import { isDate } from './validators.js';
-import { compareGrado } from './format.js';
+import { addDays, compareGrado } from './format.js';
 
 const n = value => Number(value) || 0; // los SUM de MySQL pueden llegar como texto
 
@@ -15,8 +15,8 @@ export const validateRango = ({ desde, hasta }, { maxDays = null } = {}) => {
 	return errors;
 };
 
-// El backend no filtra por grado: se filtra aquí con el campo grado de cada fila.
-export const byGrado = (rows, grado) => (grado ? (rows || []).filter(row => String(row.grado ?? '').trim() === grado) : rows || []);
+// El backend no filtra por grupo en estas vistas: se filtra aquí con el id_grupo de cada fila.
+export const byGrupo = (rows, idGrupo) => (idGrupo ? (rows || []).filter(row => String(row.id_grupo) === String(idGrupo)) : rows || []);
 
 // Historial (más reciente primero) -> [{ fecha, entradas, salidas, retardos, anticipadas, items }]
 // estado y hora_programada vienen de sp_historial_asistencias aunque el txt no los documente.
@@ -65,4 +65,45 @@ export const nombreReporte = ({ desde, hasta, alumnoId, grado } = {}, extension 
 	const etiqueta = grado ? grado.replace(/[°º]/g, '').trim().replace(/\s+/g, '-') : alumnoId ? `alumno-${alumnoId}` : 'todos';
 	const periodo = desde && hasta ? `-${desde}-al-${hasta}` : '';
 	return `reporte-asistencia-${etiqueta || 'grupo'}${periodo}.${extension}`;
+};
+
+// Rango inicial de cada vista: el reporte, del día 1 del mes a hoy; el historial, los últimos 7 días.
+// Mientras sean los de "hoy", se recorren solos si el panel queda abierto de un día para otro.
+export const rangoPorDefecto = (vista, hoy) => (vista === 'historial'
+	? { desde: addDays(hoy, -6), hasta: hoy }
+	: { desde: `${hoy.slice(0, 8)}01`, hasta: hoy });
+
+export const esRangoPorDefecto = ({ desde, hasta } = {}, vista, hoy) => {
+	const base = rangoPorDefecto(vista, hoy);
+	return desde === base.desde && hasta === base.hasta;
+};
+
+// Tipos que se pueden filtrar en cada vista.
+export const TIPOS = {
+	historial: [['entrada', 'Entradas'], ['salida', 'Salidas'], ['retardo', 'Retardos'], ['anticipada', 'Salidas anticipadas']],
+	reporte: [['falta', 'Con faltas'], ['retardo', 'Con retardos'], ['anticipada', 'Con salidas anticipadas']],
+};
+
+// Historial: filas de ese tipo. retardo/anticipada son estados de la entrada/salida.
+export const filtrarHistorial = (rows, tipo) => {
+	if (!tipo) return rows || [];
+	return (rows || []).filter(row => (tipo === 'retardo' || tipo === 'anticipada' ? row.estado === tipo : row.tipo === tipo));
+};
+
+// Reporte: alumnos con al menos una falta, retardo o salida anticipada en el periodo.
+export const filtrarReporte = (alumnos, tipo) => {
+	const campo = { falta: 'faltas', retardo: 'retardos', anticipada: 'salidas_anticipadas' }[tipo];
+	return campo ? (alumnos || []).filter(alumno => n(alumno[campo]) > 0) : alumnos || [];
+};
+
+// Totales del historial filtrado.
+export const totalesHistorial = rows => {
+	const total = { entradas: 0, salidas: 0, retardos: 0, anticipadas: 0 };
+	for (const row of rows || []) {
+		if (row.tipo === 'entrada') total.entradas++;
+		if (row.tipo === 'salida') total.salidas++;
+		if (row.estado === 'retardo') total.retardos++;
+		if (row.estado === 'anticipada') total.anticipadas++;
+	}
+	return total;
 };

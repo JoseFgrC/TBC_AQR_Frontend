@@ -7,7 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../api/endpoints.js', () => ({
 	getReporte: vi.fn(),
 	getHistorial: vi.fn(),
+	getResumenDia: vi.fn(),
 	listAllAlumnos: vi.fn(),
+	listGrupos: vi.fn(),
 	descargarReportePdf: vi.fn(),
 	descargarReporteCsv: vi.fn(),
 }));
@@ -23,7 +25,9 @@ let container;
 let root;
 
 const REPORTE = { desde: '2026-11-01', hasta: '2026-11-14', alumnos: [{ id: 1, nombre: 'Ana', grado: '1°A', dias_clase: 10, asistencias: 9, faltas: 1, retardos: 0, salidas_anticipadas: 0 }] };
-const ALUMNOS = [{ id: 1, nombre: 'Ana', grado: '1°A' }, { id: 2, nombre: 'Beto', grado: '2°B' }];
+// Desde 2026-12-22 el filtro usa el catálogo de grupos (id_grupo).
+const ALUMNOS = [{ id: 1, nombre: 'Ana', id_grupo: 1, grado: '1°A' }, { id: 2, nombre: 'Beto', id_grupo: 2, grado: '2°B' }];
+const GRUPOS = [{ id: 1, grado: 1, nombre: '1°A', activo: true }, { id: 2, grado: 2, nombre: '2°B', activo: true }];
 
 beforeEach(async () => {
 	// Los filtros guardados viven en el módulo: se recarga para que cada prueba empiece igual.
@@ -34,7 +38,9 @@ beforeEach(async () => {
 	({ default: Asistencias } = await import('./Asistencias.jsx'));
 	api.getReporte.mockResolvedValue(REPORTE);
 	api.getHistorial.mockResolvedValue([]);
+	api.getResumenDia.mockResolvedValue({ fecha: '2026-11-14', sin_clases: null, inscritos: 2, presentes: 1, retardos: 0, salidas: 0, anticipadas: 0, sin_entrada: 1 });
 	api.listAllAlumnos.mockResolvedValue(ALUMNOS);
+	api.listGrupos.mockResolvedValue(GRUPOS);
 	container = document.createElement('div');
 	document.body.append(container);
 	root = createRoot(container);
@@ -87,7 +93,7 @@ describe('descargas del reporte', () => {
 		await render();
 		await click(button('Descargar PDF'));
 		const [filtros] = api.descargarReportePdf.mock.calls[0];
-		expect(filtros).toEqual({ desde: expect.stringMatching(/^\d{4}-\d{2}-01$/), hasta: expect.any(String), alumnoId: '', grado: '' });
+		expect(filtros).toEqual({ desde: expect.stringMatching(/^\d{4}-\d{2}-01$/), hasta: expect.any(String), alumnoId: '', idGrupo: '' });
 		expect(saveBlob).toHaveBeenCalledWith(expect.any(Blob), 'reporte-asistencia-todos-2026-11-01-al-2026-11-14.pdf');
 		expect(alert()).toBeNull();
 	});
@@ -97,12 +103,12 @@ describe('descargas del reporte', () => {
 		await render();
 		await setValue(field('Desde'), '2026-10-01');
 		await setValue(field('Hasta'), '2026-10-31');
-		await setValue(field('Grado'), '1°A');
+		await setValue(field('Grupo'), '1');
 		await click(button('Consultar'));
 		// Cambio sin aplicar: no debe usarse.
 		await setValue(field('Desde'), '2026-09-01');
 		await click(button('Descargar Excel'));
-		expect(api.descargarReporteCsv).toHaveBeenCalledWith({ desde: '2026-10-01', hasta: '2026-10-31', alumnoId: '', grado: '1°A' });
+		expect(api.descargarReporteCsv).toHaveBeenCalledWith({ desde: '2026-10-01', hasta: '2026-10-31', alumnoId: '', idGrupo: '1' });
 		expect(api.descargarReportePdf).not.toHaveBeenCalled();
 		// Sin Content-Disposition: nombre de respaldo con el mismo formato que el backend.
 		expect(saveBlob).toHaveBeenCalledWith(expect.any(Blob), 'reporte-asistencia-1A-2026-10-01-al-2026-10-31.csv');
@@ -168,5 +174,16 @@ describe('mensajes de error', () => {
 		await click(button('Descargar Excel'));
 		expect(alert()).toBeNull();
 		expect(saveBlob).toHaveBeenCalledWith(expect.any(Blob), 'r.csv');
+	});
+});
+
+describe('lista de alumnos que no carga (prueba E2E con el backend apagado)', () => {
+	it('el filtro "Alumno" no se queda en "Cargando…" y el error ofrece Reintentar', async () => {
+		api.listAllAlumnos.mockRejectedValue(new ApiError('network', 'Sin conexión'));
+		await render();
+		const opcion = field('Alumno').options[0].textContent;
+		expect(opcion).not.toMatch(/Cargando/);
+		expect(opcion).toMatch(/No se pudo cargar/);
+		expect(button('Reintentar')).toBeTruthy();
 	});
 });

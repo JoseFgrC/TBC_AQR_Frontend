@@ -17,10 +17,10 @@ describe('recuperar contraseña', () => {
 	});
 
 	it('código, contraseña nueva y su repetición', () => {
-		expect(validateRecuperacion({ codigo: '12345', nueva: 'Nueva1234', confirmar: 'Nueva1234' })).toEqual({ codigo: 'Escribe los 6 números del código.' });
-		expect(validateRecuperacion({ codigo: '012345', nueva: 'corta', confirmar: 'corta' })).toEqual({ nueva: 'Usa al menos 8 caracteres.' });
-		expect(validateRecuperacion({ codigo: '012345', nueva: 'Nueva1234', confirmar: 'Nueva123' })).toEqual({ confirmar: 'No coincide con la contraseña nueva.' });
-		expect(validateRecuperacion({ codigo: '012345', nueva: 'Nueva1234', confirmar: 'Nueva1234' })).toEqual({});
+		expect(validateRecuperacion({ codigo: '12345', nueva: 'Nueva-clave-1234', confirmar: 'Nueva-clave-1234' })).toEqual({ codigo: 'Escribe los 6 números del código.' });
+		expect(validateRecuperacion({ codigo: '012345', nueva: 'corta', confirmar: 'corta' })).toEqual({ nueva: 'Usa al menos 12 caracteres.' });
+		expect(validateRecuperacion({ codigo: '012345', nueva: 'Nueva-clave-1234', confirmar: 'Nueva-clave-123' })).toEqual({ confirmar: 'No coincide con la contraseña nueva.' });
+		expect(validateRecuperacion({ codigo: '012345', nueva: 'Nueva-clave-1234', confirmar: 'Nueva-clave-1234' })).toEqual({});
 	});
 
 	it('errores en lenguaje humano', () => {

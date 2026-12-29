@@ -3,6 +3,7 @@ import { CloseIcon, HomeIcon, LogoutIcon, MenuIcon } from '../components/icons.j
 import { trapTab } from '../lib/focusTrap.js';
 import { toHash } from '../lib/route.js';
 import { SECTIONS } from './sections.jsx';
+import EscuelaLogo from '../components/EscuelaLogo.jsx';
 
 // Debe coincidir con el @media de .shell en panel.css: desde aquí el menú es una barra lateral fija.
 const DESKTOP = '(min-width: 1024px)';
@@ -91,7 +92,7 @@ export default function PanelMenu({ current, user, onLogout, contentRef }) {
 					<MenuIcon />
 				</button>
 				<a className="panel-bar__brand" href={toHash()}>
-					<img src="/logo-telebachillerato.png" alt="" width="534" height="534" />
+					<EscuelaLogo />
 					<span>Panel de la dirección</span>
 				</a>
 			</header>
@@ -101,7 +102,7 @@ export default function PanelMenu({ current, user, onLogout, contentRef }) {
 			<nav id="panel-menu" ref={drawerRef} className={`drawer${open ? ' is-open' : ''}`} aria-label="Menú del panel">
 				<div className="drawer__head">
 					<span className="drawer__brand">
-						<img src="/logo-telebachillerato.png" alt="" width="534" height="534" />
+						<EscuelaLogo />
 						<span>Panel de la dirección</span>
 					</span>
 					<button type="button" className="icon-button drawer__close" aria-label="Cerrar menú" onClick={() => close()}>
@@ -121,10 +122,10 @@ export default function PanelMenu({ current, user, onLogout, contentRef }) {
 				</ul>
 				<div className="drawer__foot">
 					{user?.nombre && (
-						<p className="drawer__user">
+						<a className="drawer__user" href={toHash('perfil')} aria-current={current === 'perfil' ? 'page' : undefined} onClick={() => choose('perfil')}>
 							<span className="drawer__user-name">{user.nombre}</span>
-							{user.email && <span className="drawer__user-email">{user.email}</span>}
-						</p>
+							<span className="drawer__user-email">Mi perfil{user.email ? ` · ${user.email}` : ''}</span>
+						</a>
 					)}
 					<button type="button" className="button button--secondary drawer__logout" onClick={onLogout}>
 						<LogoutIcon />Cerrar sesión

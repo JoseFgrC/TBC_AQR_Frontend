@@ -4,6 +4,7 @@ import { firstName, formatToday } from '../lib/format.js';
 import { useAsync } from '../lib/useAsync.js';
 import { toHash } from '../lib/route.js';
 import { SECTIONS } from './sections.jsx';
+import EscuelaLogo from '../components/EscuelaLogo.jsx';
 
 // Estado del día solo como información: el panel nunca se bloquea por no haber clases.
 function TodayChip() {
@@ -28,7 +29,7 @@ export default function Home({ user, onLogout }) {
 			</div>
 			<header className="home__header">
 				<div className="home__brand">
-					<img src="/logo-telebachillerato.png" alt="Telebachillerato Comunitario" width="534" height="534" />
+					<EscuelaLogo alt="Logo de la escuela" />
 				</div>
 				<div className="home__heading">
 					<h1 className="title">Hola{user?.nombre ? `, ${firstName(user.nombre)}` : ''}</h1>

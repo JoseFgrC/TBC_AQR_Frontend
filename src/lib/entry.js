@@ -1,7 +1,9 @@
 // Qué pantalla ve cada cuenta. Un rol desconocido (o una sesión vieja sin rol) va al escáner,
 // que es lo que menos permisos necesita; el backend responde 403 a todo lo demás de todas formas.
+// La sesión del portal del alumno se guarda con tipo 'alumno' (nunca tiene rol del personal).
 export const homeScreen = ({ token, user }) => {
 	if (!token) return 'login';
+	if (user?.tipo === 'alumno') return 'portal';
 	return user?.rol === 'directora' ? 'panel' : 'scanner';
 };
 

@@ -1,7 +1,7 @@
 :root {
 	color-scheme: light;
 
-	/* Marca: Telebachillerato Comunitario */
+	/* Marca: verdes del emblema predeterminado */
 	--brand: #008544;                      /* verde del árbol; texto blanco encima ≈ 4.9:1 */
 	--brand-strong: #006b37;               /* verde para texto y enlaces sobre fondo claro */
 	--brand-lime: #8dc145;                 /* verde claro del libro */
@@ -26,7 +26,7 @@
 
 	--label: #1d2a1f;
 	--label-2: rgba(29, 42, 31, 0.72);
-	--label-3: rgba(29, 42, 31, 0.5);
+	--label-3: rgba(29, 42, 31, 0.66); /* 4.7:1 o más sobre --surface-2, --bg y blanco (AA) */
 	--on-tint: #000000;                    /* texto sobre verde/naranja/amarillo/azul de estado */
 	--shadow: 0 1px 3px rgba(20, 40, 20, 0.08), 0 4px 16px rgba(20, 40, 20, 0.06);
 

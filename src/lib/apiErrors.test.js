@@ -58,3 +58,21 @@ describe('describeApiError', () => {
 		expect(describeApiError(http(404, 'Alumno no encontrado'))).toBe('Alumno no encontrado');
 	});
 });
+
+describe('errores del servidor con salida clara (2026-12-21)', () => {
+	it('BD sin migrar (503): dice qué pasa y a quién avisar', () => {
+		const text = describeApiError(http(503, 'El sistema necesita una actualización de la base de datos. Avisa a quien administra el sistema.'));
+		expect(text).toMatch(/actualización de la base de datos/);
+		expect(text).not.toBe(ALGO_SALIO_MAL);
+	});
+	it('500 genérico: no es "Algo salió mal" a secas', () => {
+		expect(describeApiError(http(500, 'Error interno del servidor'))).not.toMatch(/^Algo (no )?salió mal/);
+	});
+	it('alumno dado de baja en Credenciales (409)', () => {
+		expect(describeApiError(http(409, 'El alumno está dado de baja: su credencial no se muestra, imprime ni regenera. Reactívalo en Alumnos si regresa.'))).toMatch(/dado de baja/);
+	});
+	it('contraseña común', () => {
+		expect(fieldErrors(http(400, 'Errores de validación', [{ field: 'password', message: 'Es una contraseña muy común; elige otra más difícil de adivinar' }])))
+			.toEqual({ password: 'Esa contraseña es muy fácil de adivinar; usa una frase propia.' });
+	});
+});
