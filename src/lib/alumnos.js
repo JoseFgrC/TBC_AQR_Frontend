@@ -2,25 +2,37 @@ import { compareGrado, normalize } from './format.js';
 
 export const isActive = alumno => Boolean(Number(alumno?.activo));
 
-// Grados distintos de la lista, en orden natural; los vacíos se omiten.
-export const gradosDe = alumnos => [...new Set((alumnos || []).map(alumno => String(alumno.grado ?? '').trim()).filter(Boolean))].sort(compareGrado);
+// Algún tutor del alumno tiene Telegram vinculado (recibe o puede recibir avisos).
+export const tieneTelegram = alumno => Number(alumno?.tutores_con_telegram) > 0;
 
-// Igual que la búsqueda del backend (nombre, grado y tutores) pero sin acentos; más grado y estado.
-export const filterAlumnos = (alumnos, { search = '', grado = '', estado = 'activos' } = {}) => {
+// La lista se muestra por bloques: los primeros 50 y "Mostrar más".
+export const BLOQUE = 50;
+
+const porNombre = (a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es', { sensitivity: 'base' }) || a.id - b.id;
+
+// orden: 'nombre' (A-Z) o 'grupo' (1°A, 1°B, 2°A…; sin grupo al final), y dentro por nombre.
+export const sortAlumnos = (alumnos, orden = 'nombre') => {
+	const grupo = alumno => String(alumno.grado ?? '').trim();
+	const porGrupo = (a, b) => (!grupo(a) - !grupo(b)) || compareGrado(grupo(a), grupo(b)) || porNombre(a, b);
+	return [...(alumnos || [])].sort(orden === 'grupo' ? porGrupo : porNombre);
+};
+
+// Igual que la búsqueda del backend (nombre, grupo y tutores) pero sin acentos; más grupo y estado.
+// grupo: id del catálogo, 'sin' (sin grupo) o '' (todos).
+export const filterAlumnos = (alumnos, { search = '', grupo = '', estado = 'activos' } = {}) => {
 	const term = normalize(search.trim());
 	return (alumnos || []).filter(alumno => {
 		if (estado === 'activos' && !isActive(alumno)) return false;
 		if (estado === 'inactivos' && isActive(alumno)) return false;
-		if (grado && String(alumno.grado ?? '').trim() !== grado) return false;
+		if (grupo === 'sin' ? alumno.id_grupo != null : grupo && String(alumno.id_grupo) !== String(grupo)) return false;
 		return !term || normalize(`${alumno.nombre} ${alumno.grado ?? ''} ${alumno.tutores ?? ''}`).includes(term);
 	});
 };
 
-// Cambios de un formulario frente al alumno actual (PUT solo con lo que cambió).
-export const alumnoChanges = (alumno, { nombre, grado }) => {
+// Cambios de un formulario frente al alumno actual (PUT solo con lo que cambió). idGrupo: del catálogo.
+export const alumnoChanges = (alumno, { nombre, idGrupo }) => {
 	const changes = {};
 	if (nombre.trim() !== alumno.nombre) changes.nombre = nombre.trim();
-	const nuevoGrado = grado.trim() || null;
-	if (nuevoGrado !== (alumno.grado || null)) changes.grado = nuevoGrado;
+	if (idGrupo && String(idGrupo) !== String(alumno.id_grupo ?? '')) changes.id_grupo = Number(idGrupo);
 	return changes;
 };

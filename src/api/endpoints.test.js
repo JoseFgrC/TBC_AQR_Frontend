@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { session } from './client.js';
+import { onUnauthorized, session } from './client.js';
 import * as api from './endpoints.js';
 
 let fetchMock;
@@ -41,9 +41,12 @@ const CASES = [
 	['listAlumnos', () => api.listAlumnos({ search: 'ana', page: 2, limit: 50 }), 'GET', '/api/alumnos?search=ana&page=2&limit=50', undefined],
 	['listAlumnos sin filtros', () => api.listAlumnos(), 'GET', '/api/alumnos', undefined],
 	['getAlumno', () => api.getAlumno(5), 'GET', '/api/alumnos/5', undefined],
-	['createAlumno sin grado ni tutores', () => api.createAlumno({ nombre: 'Ana', grado: '', tutores: [] }), 'POST', '/api/alumnos', { nombre: 'Ana' }],
-	['createAlumno completo', () => api.createAlumno({ nombre: 'Ana', grado: '3B', tutores: [{ id_padre: 1, parentesco: 'mamá' }] }), 'POST', '/api/alumnos',
-		{ nombre: 'Ana', grado: '3B', tutores: [{ id_padre: 1, parentesco: 'mamá' }] }],
+	// Desde 2026-12-22 el grupo es obligatorio y va como id del catálogo.
+	['createAlumno con grupo y sin tutores', () => api.createAlumno({ nombre: 'Ana', idGrupo: '3', tutores: [] }), 'POST', '/api/alumnos', { nombre: 'Ana', id_grupo: 3 }],
+	['createAlumno completo', () => api.createAlumno({ nombre: 'Ana', idGrupo: 3, tutores: [{ id_padre: 1, parentesco: 'mamá' }] }), 'POST', '/api/alumnos',
+		{ nombre: 'Ana', id_grupo: 3, tutores: [{ id_padre: 1, parentesco: 'mamá' }] }],
+	['createGrupo (un grupo por grado)', () => api.createGrupo({ grado: '3' }), 'POST', '/api/grupos', { grado: 3 }],
+	['moverAlumnos', () => api.moverAlumnos(['4', 5], '2'), 'POST', '/api/grupos/mover', { alumnos: [4, 5], id_grupo: 2 }],
 	['updateAlumno', () => api.updateAlumno(5, { activo: false }), 'PUT', '/api/alumnos/5', { activo: false }],
 	['asignarTutor (id del select como número)', () => api.asignarTutor(5, { id_padre: '2', parentesco: 'tía' }), 'POST', '/api/alumnos/5/tutores', { id_padre: 2, parentesco: 'tía' }],
 	['asignarTutor sin parentesco', () => api.asignarTutor(5, { id_padre: 2, parentesco: '' }), 'POST', '/api/alumnos/5/tutores', { id_padre: 2 }],
@@ -97,6 +100,26 @@ describe('recuperar contraseña (sin token)', () => {
 		expect([sent.method, sent.url]).toEqual(['POST', '/api/auth/recuperar/solicitar']);
 		expect(sent.body).toEqual({ email: 'directora@escuela.com' });
 		expect(sent.headers.Authorization).toBeUndefined();
+	});
+
+	it('solicitar por correo manda el canal (2026-12-21)', async () => {
+		await api.solicitarCodigoRecuperacion('directora@escuela.com', 'correo');
+		expect(lastCall().body).toEqual({ email: 'directora@escuela.com', canal: 'correo' });
+	});
+
+	it('cerrar sesión con un token ya vencido no muestra "tu sesión terminó" (revisión 2026-12-21)', async () => {
+		const avisos = vi.fn();
+		const quitar = onUnauthorized(avisos);
+		fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ success: false, message: 'Token inválido o expirado' }), { status: 401, headers: { 'Content-Type': 'application/json' } }));
+		await api.logout().catch(() => {});
+		quitar();
+		expect(avisos).not.toHaveBeenCalled();
+	});
+
+	it('cerrar sesión avisa al servidor con el token (2026-12-21)', async () => {
+		await api.logout();
+		const sent = lastCall();
+		expect([sent.method, sent.url]).toEqual(['POST', '/api/auth/logout']);
 	});
 
 	it('confirmar manda correo, código y contraseña sin token', async () => {
@@ -153,10 +176,10 @@ describe('PDF (blob con token)', () => {
 		expect(await readBlob(result.blob)).toBe('%PDF-1.4');
 	});
 
-	it('lote por grado (y sin grado = todos)', async () => {
+	it('lote por grupo (y sin grupo = todos)', async () => {
 		fetchMock.mockResolvedValueOnce(pdfResponse('credenciales-3B.pdf'));
-		await api.descargarLotePdf('3B');
-		expect(lastCall().url).toBe('/api/credenciales/lote/pdf?grado=3B');
+		await api.descargarLotePdf('3');
+		expect(lastCall().url).toBe('/api/credenciales/lote/pdf?id_grupo=3');
 		fetchMock.mockResolvedValueOnce(pdfResponse());
 		const result = await api.descargarLotePdf('');
 		expect(lastCall().url).toBe('/api/credenciales/lote/pdf');
@@ -164,10 +187,10 @@ describe('PDF (blob con token)', () => {
 	});
 
 	it('reporte de asistencia en PDF y CSV: filtros, Accept y nombre con acentos (filename*)', async () => {
-		const filtros = { desde: '2026-11-01', hasta: '2026-11-30', alumnoId: '', grado: '1°A' };
+		const filtros = { desde: '2026-11-01', hasta: '2026-11-30', alumnoId: '', idGrupo: '1' };
 		fetchMock.mockResolvedValueOnce(pdfResponse('x.pdf'));
 		await api.descargarReportePdf(filtros);
-		expect(lastCall().url).toBe('/api/asistencias/reporte/pdf?desde=2026-11-01&hasta=2026-11-30&grado=1%C2%B0A');
+		expect(lastCall().url).toBe('/api/asistencias/reporte/pdf?desde=2026-11-01&hasta=2026-11-30&id_grupo=1');
 		expect(lastCall().headers.Accept).toBe('application/pdf, application/json');
 
 		fetchMock.mockResolvedValueOnce(new Response('\uFEFFNo.,Nombre\r\n', {
@@ -175,7 +198,7 @@ describe('PDF (blob con token)', () => {
 			headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': "attachment; filename*=UTF-8''reporte-asistencia-1A-2026-11-01-al-2026-11-30.csv; filename=\"x.csv\"" },
 		}));
 		const result = await api.descargarReporteCsv({ ...filtros, alumnoId: '7' });
-		expect(lastCall().url).toBe('/api/asistencias/reporte/csv?desde=2026-11-01&hasta=2026-11-30&alumnoId=7&grado=1%C2%B0A');
+		expect(lastCall().url).toBe('/api/asistencias/reporte/csv?desde=2026-11-01&hasta=2026-11-30&alumnoId=7&id_grupo=1');
 		expect(lastCall().headers.Accept).toBe('text/csv, application/json');
 		expect(lastCall().headers.Authorization).toBe('Bearer tok');
 		expect(result.filename).toBe('reporte-asistencia-1A-2026-11-01-al-2026-11-30.csv');

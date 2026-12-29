@@ -23,4 +23,21 @@ describe('tutores', () => {
 		expect(validateChatId('x'.repeat(51))).toMatch(/50/);
 		expect(validateChatId(' 123 ')).toBeNull();
 	});
+
+	it('el chat ID solo es un número (negativo en grupos), como lo valida el backend', () => {
+		expect(validateChatId('abc; DROP TABLE padres')).toMatch(/número/);
+		expect(validateChatId('12 34')).toMatch(/número/);
+		expect(validateChatId('-')).toMatch(/número/);
+		expect(validateChatId('-1001234567890')).toBeNull();
+	});
+});
+
+describe('filtro "Telegram vinculado" y búsqueda por alumno (2026-12-21)', () => {
+	it('vinculado incluye a los que tienen los avisos desactivados', () => {
+		expect(filterPadres(padres, { telegram: 'vinculado' }).map(p => p.id)).toEqual([1, 3]);
+		expect(filterPadres(padres, { telegram: 'sin' }).map(p => p.id)).toEqual([2]);
+	});
+	it('busca también por el nombre de sus alumnos', () => {
+		expect(filterPadres([{ id: 9, nombre: 'Mamá', alumnos: 'Ana López, Beto Ruiz' }], { search: 'beto' }).map(p => p.id)).toEqual([9]);
+	});
 });

@@ -6,10 +6,6 @@ export const FlashIcon = ({ on }) => (
 	</svg>
 );
 
-export const CheckIcon = () => (
-	<svg {...base}><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
-);
-
 export const InfoIcon = () => (
 	<svg {...base}><circle cx="12" cy="12" r="9.5" /><path d="M12 11v5.5M12 7.5h.01" /></svg>
 );
@@ -26,6 +22,11 @@ export const CalendarIcon = () => (
 const tile = { ...base, width: 28, height: 28, strokeWidth: 1.8 };
 const small = { ...base, width: 20, height: 20 };
 
+// Grupos: tres personas en fila (un salón).
+export const GroupsIcon = () => (
+	<svg {...tile}><rect x="2.5" y="4" width="19" height="16" rx="3" /><circle cx="8" cy="10" r="1.8" /><circle cx="16" cy="10" r="1.8" /><path d="M5 16.5c.6-1.6 1.7-2.5 3-2.5s2.4.9 3 2.5M13 16.5c.6-1.6 1.7-2.5 3-2.5s2.4.9 3 2.5" /></svg>
+);
+
 export const StudentsIcon = () => (
 	<svg {...tile}><path d="M2.5 9 12 4.5 21.5 9 12 13.5 2.5 9Z" /><path d="M6.5 11v4.5c0 1.5 2.5 3 5.5 3s5.5-1.5 5.5-3V11M21.5 9v5" /></svg>
 );
@@ -40,6 +41,11 @@ export const QrIcon = () => (
 
 export const ChecklistIcon = () => (
 	<svg {...tile}><rect x="4" y="3.5" width="16" height="17" rx="2.5" /><path d="m7.5 9 1.5 1.5 3-3M7.5 15l1.5 1.5 3-3M14.5 9.5h2.5M14.5 15.5h2.5" /></svg>
+);
+
+// Hoja de boleta con una marca de aprobado: captura de calificaciones.
+export const GradesIcon = () => (
+	<svg {...tile}><path d="M6.5 3.5h8l4 4v13h-12a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Z" /><path d="M14.5 3.5v4h4M8.5 12h3M8.5 16h3M14 15l1.5 1.5 3-3" /></svg>
 );
 
 export const ClockIcon = () => (
@@ -92,4 +98,37 @@ export const HomeIcon = () => (
 
 export const LogoutIcon = () => (
 	<svg {...small}><path d="M14 4.5h3.5A1.5 1.5 0 0 1 19 6v12a1.5 1.5 0 0 1-1.5 1.5H14M10 16l-4-4 4-4M6 12h9" /></svg>
+);
+
+// ---------- Portal del alumno (barra inferior) ----------
+const tab = { ...base, width: 26, height: 26, strokeWidth: 1.8 };
+
+// Credencial: tarjeta con un QR pequeño.
+export const IdCardIcon = () => (
+	<svg {...tab}><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><circle cx="8" cy="11" r="2" /><path d="M5 16c.5-1.4 1.6-2.2 3-2.2s2.5.8 3 2.2M14 9.5h4.5M14 12.5h4.5M14 15.5h2.5" /></svg>
+);
+
+export const GradesTabIcon = () => (
+	<svg {...tab}><path d="M6.5 3.5h8l4 4v13h-12a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Z" /><path d="M14.5 3.5v4h4M8.5 12h3M8.5 16h3M14 15l1.5 1.5 3-3" /></svg>
+);
+
+export const AttendanceTabIcon = () => (
+	<svg {...tab}><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4M8.5 15l2 2 4-4" /></svg>
+);
+
+export const SunIcon = () => (
+	<svg {...small}><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></svg>
+);
+
+export const WifiOffIcon = () => (
+	<svg {...base}><path d="M2 8.5a15 15 0 0 1 4.5-2.7M10.5 5.1A15 15 0 0 1 22 8.5M5 12a10 10 0 0 1 3.5-2M15 10.3A10 10 0 0 1 19 12M8.5 15.5a5 5 0 0 1 7 0M12 19h.01M3 3l18 18" /></svg>
+);
+
+export const PersonIcon = () => (
+	<svg {...small}><circle cx="12" cy="8" r="4" /><path d="M4.5 20.5c.8-3.8 3.9-6 7.5-6s6.7 2.2 7.5 6" /></svg>
+);
+
+// Datos de la escuela: edificio con bandera.
+export const SchoolIcon = () => (
+	<svg {...tile}><path d="M3 20.5h18M5 20.5V10l7-4.5 7 4.5v10.5M12 5.5V2.5h3.5M9.5 20.5v-5h5v5" /><path d="M9 11.5h.01M15 11.5h.01" /></svg>
 );

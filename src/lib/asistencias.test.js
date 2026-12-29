@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { byGrado, groupByDay, nombreReporte, parseFechas, porcentaje, resumenReporte, sortReporte, validateRango } from './asistencias.js';
+import { byGrupo, esRangoPorDefecto, filtrarHistorial, filtrarReporte, groupByDay, nombreReporte, parseFechas, porcentaje, rangoPorDefecto, resumenReporte, sortReporte, totalesHistorial, validateRango } from './asistencias.js';
 
 describe('validateRango (reglas de asistencias.service.js)', () => {
 	it('vacío o correcto -> sin errores', () => {
@@ -31,10 +31,11 @@ describe('historial', () => {
 		expect(days.map(d => [d.fecha, d.entradas, d.salidas, d.items.length])).toEqual([['2026-10-09', 2, 1, 3], ['2026-10-08', 1, 0, 1]]);
 		expect(days.map(d => [d.retardos, d.anticipadas])).toEqual([[1, 1], [0, 0]]);
 	});
-	it('filtro de grado en el navegador', () => {
-		expect(byGrado(rows, '5A').map(r => r.id)).toEqual([3]);
-		expect(byGrado(rows, '')).toHaveLength(4);
-		expect(byGrado(null, '3B')).toEqual([]);
+	it('filtro de grupo (id_grupo) en el navegador', () => {
+		const conGrupo = rows.map((row, index) => ({ ...row, id_grupo: index === 2 ? 5 : 1 }));
+		expect(byGrupo(conGrupo, '5').map(r => r.id)).toEqual([conGrupo[2].id]);
+		expect(byGrupo(conGrupo, '')).toHaveLength(4);
+		expect(byGrupo(null, '3')).toEqual([]);
 	});
 });
 
@@ -71,5 +72,36 @@ describe('nombreReporte', () => {
 		expect(nombreReporte({ ...periodo, grado: '2º B' }, 'csv')).toBe('reporte-asistencia-2-B-2026-11-01-al-2026-11-30.csv');
 		expect(nombreReporte({ ...periodo, alumnoId: '7' }, 'pdf')).toBe('reporte-asistencia-alumno-7-2026-11-01-al-2026-11-30.pdf');
 		expect(nombreReporte({}, 'csv')).toBe('reporte-asistencia-todos.csv');
+	});
+});
+
+describe('rangos que siguen a "hoy" y filtro por tipo (2026-12-21)', () => {
+	it('rango por defecto de cada vista', () => {
+		expect(rangoPorDefecto('reporte', '2026-12-21')).toEqual({ desde: '2026-12-01', hasta: '2026-12-21' });
+		expect(rangoPorDefecto('historial', '2026-12-21')).toEqual({ desde: '2026-12-15', hasta: '2026-12-21' });
+	});
+	it('reconoce si el rango sigue siendo el de hoy', () => {
+		expect(esRangoPorDefecto({ desde: '2026-12-01', hasta: '2026-12-21' }, 'reporte', '2026-12-21')).toBe(true);
+		expect(esRangoPorDefecto({ desde: '2026-12-01', hasta: '2026-12-21' }, 'reporte', '2026-12-22')).toBe(false);
+		expect(esRangoPorDefecto({ desde: '2026-11-01', hasta: '2026-12-21' }, 'reporte', '2026-12-21')).toBe(false);
+	});
+	const historial = [
+		{ id: 1, tipo: 'entrada', estado: 'puntual' },
+		{ id: 2, tipo: 'entrada', estado: 'retardo' },
+		{ id: 3, tipo: 'salida', estado: 'anticipada' },
+		{ id: 4, tipo: 'salida', estado: 'normal' },
+	];
+	it('historial por tipo', () => {
+		expect(filtrarHistorial(historial, 'entrada').map(r => r.id)).toEqual([1, 2]);
+		expect(filtrarHistorial(historial, 'retardo').map(r => r.id)).toEqual([2]);
+		expect(filtrarHistorial(historial, 'anticipada').map(r => r.id)).toEqual([3]);
+		expect(filtrarHistorial(historial, '').length).toBe(4);
+		expect(totalesHistorial(historial)).toEqual({ entradas: 2, salidas: 2, retardos: 1, anticipadas: 1 });
+	});
+	it('reporte: alumnos con faltas, retardos o anticipadas', () => {
+		const alumnos = [{ id: 1, faltas: '2', retardos: 0, salidas_anticipadas: 0 }, { id: 2, faltas: 0, retardos: 1, salidas_anticipadas: '1' }];
+		expect(filtrarReporte(alumnos, 'falta').map(a => a.id)).toEqual([1]);
+		expect(filtrarReporte(alumnos, 'anticipada').map(a => a.id)).toEqual([2]);
+		expect(filtrarReporte(alumnos, '').length).toBe(2);
 	});
 });

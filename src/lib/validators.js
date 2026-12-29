@@ -19,9 +19,10 @@ const collect = rules => {
 	return errors;
 };
 
-export const validateAlumno = ({ nombre, grado }) => collect({
+// El grupo se elige del catálogo (idGrupo); es obligatorio.
+export const validateAlumno = ({ nombre, idGrupo }) => collect({
 	nombre: [required(nombre, 'Escribe el nombre del alumno.'), max(nombre, 150)],
-	grado: [max(grado, 20)],
+	idGrupo: [required(idGrupo, 'Elige el grupo.')],
 });
 
 export const validateTutorAsignado = ({ padre, parentesco }) => collect({

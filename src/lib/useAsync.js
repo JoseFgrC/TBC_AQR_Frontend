@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+// Primera opción de un <select> cuya lista aún no llega: si la carga falló no se queda en "Cargando…".
+export const listaPendiente = error => (error ? 'No se pudo cargar' : 'Cargando…');
+
 // Carga datos al montar (y cuando cambian deps). Ignora respuestas viejas si se recarga antes.
 export const useAsync = (load, deps) => {
 	const [state, setState] = useState({ loading: true, data: null, error: null });

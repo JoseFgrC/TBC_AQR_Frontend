@@ -112,6 +112,7 @@ button, input { font: inherit; color: inherit; }
 }
 .login__brand img { display: block; width: 100%; height: auto; }
 .login .title { color: var(--brand-strong); }
+.login__school { margin-top: -8px; color: var(--label-2); font: var(--text-subhead); }
 .login__lead { color: var(--label-2); margin-bottom: 20px; }
 .login__link { align-self: center; margin-top: 4px; font: var(--text-body); text-decoration: none; display: inline-flex; align-items: center; }
 
@@ -377,3 +378,6 @@ button, input { font: inherit; color: inherit; }
 	.sheet { animation: fade-in 200ms ease-out; }
 	.button, .icon-button { transition: none; }
 }
+
+/* Aviso de sesión por vencer en el escáner: texto y botón en una fila (se acomodan en el celular). */
+.session-warning { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }

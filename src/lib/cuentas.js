@@ -1,8 +1,11 @@
-// Reglas de auth.schemas.js: nombre ≤ 100, email válido ≤ 150, contraseña de 8 a 100.
+import { describeApiError, fieldErrors } from './apiErrors.js';
+
+// Reglas de auth.schemas.js: nombre ≤ 100, email válido ≤ 150, contraseña de 12 a 100 (el backend
+// además rechaza las muy comunes y su mensaje se muestra tal cual).
 export const validatePassword = value => {
 	const text = String(value || '');
 	if (!text) return 'Escribe una contraseña.';
-	if (text.length < 8) return 'Usa al menos 8 caracteres.';
+	if (text.length < 12) return 'Usa al menos 12 caracteres.';
 	if (text.length > 100) return 'Usa como máximo 100 caracteres.';
 	return null;
 };
@@ -25,6 +28,15 @@ export const validateCambioPassword = ({ actual, nueva, confirmar }) => {
 	if (nueva_) errors.nueva = nueva_;
 	else if (nueva !== confirmar) errors.confirmar = 'No coincide con la contraseña nueva.';
 	return errors;
+};
+
+// Error del backend al cambiar la contraseña -> { errors, message } del formulario. Si solo falla la
+// contraseña actual, basta el error junto al campo.
+export const erroresCambioPassword = error => {
+	const errors = fieldErrors(error, { password_actual: 'actual', password_nueva: 'nueva' });
+	if (/contraseña actual no es correcta/i.test(error.message)) errors.actual = 'La contraseña actual no es correcta.';
+	const message = errors.actual && Object.keys(errors).length === 1 ? '' : describeApiError(error);
+	return { errors, message };
 };
 
 export const isActiva = cuenta => cuenta?.activo === true || Number(cuenta?.activo) === 1;
