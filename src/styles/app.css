@@ -381,3 +381,27 @@ button, input { font: inherit; color: inherit; }
 
 /* Aviso de sesión por vencer en el escáner: texto y botón en una fila (se acomodan en el celular). */
 .session-warning { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* ---------- Aviso de privacidad (enlace en login, portal y panel; página /privacidad) ---------- */
+.enlace-aviso {
+	align-self: center;
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--tap);
+	padding: 0 8px;
+	font: var(--text-subhead);
+	color: var(--label-2);
+}
+.aviso {
+	max-width: 680px;
+	margin: 0 auto;
+	padding: calc(env(safe-area-inset-top) + 16px) var(--gutter) calc(env(safe-area-inset-bottom) + 32px);
+	overflow-wrap: anywhere;
+}
+.aviso .title { color: var(--brand-strong); }
+.aviso__volver { margin-left: -8px; margin-bottom: 16px; font: var(--text-body); text-decoration: none; display: inline-flex; align-items: center; }
+.aviso__fecha { margin-top: 4px; color: var(--label-2); font: var(--text-subhead); }
+.aviso h2 { margin: 28px 0 8px; font: var(--text-headline); }
+.aviso p, .aviso li { font: var(--text-body); line-height: 1.5; }
+.aviso p + p { margin-top: 8px; }
+.aviso ul { margin: 8px 0; padding-left: 1.25em; display: flex; flex-direction: column; gap: 6px; }

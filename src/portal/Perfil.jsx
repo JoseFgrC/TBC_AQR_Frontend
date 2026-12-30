@@ -7,6 +7,7 @@ import { LogoutIcon } from '../components/icons.jsx';
 import { erroresCambioPassword, validateCambioPassword } from '../lib/cuentas.js';
 import { PASSWORD_HINT_ALUMNO } from '../lib/portal.js';
 import { PASSWORD_CAMBIADA } from '../lib/textos.js';
+import { AVISO_PRIVACIDAD_URL } from '../lib/entry.js';
 
 // Perfil del alumno: sus datos (solo lectura), cambiar contraseña y cerrar sesión.
 export default function Perfil({ user, onLogout }) {
@@ -68,6 +69,7 @@ export default function Perfil({ user, onLogout }) {
 
 			<p className="muted perfil__ayuda">¿Olvidaste tu contraseña? Pídele a la dirección un código nuevo.</p>
 			<button type="button" className="button button--secondary" onClick={() => onLogout()}><LogoutIcon />Cerrar sesión</button>
+			<a className="enlace-aviso" href={AVISO_PRIVACIDAD_URL}>Aviso de privacidad</a>
 		</div>
 	);
 }

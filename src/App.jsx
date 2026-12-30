@@ -2,13 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { onUnauthorized, session } from './api/client.js';
 import { logout as logoutApi, logoutAlumno } from './api/endpoints.js';
 import { cargarEscuela } from './lib/escuela.js';
-import { homeScreen } from './lib/entry.js';
+import { homeScreen, rutaEspecial } from './lib/entry.js';
 import { ACTIVAR_HASH } from './lib/portal.js';
 import { RECOVER_HASH } from './lib/recuperacion.js';
 import { clearHash, useHash } from './lib/useHashRoute.js';
 import Activar from './screens/Activar.jsx';
+import AvisoPrivacidad from './screens/AvisoPrivacidad.jsx';
 import CambiarTemporal from './screens/CambiarTemporal.jsx';
 import Login, { modoGuardado } from './screens/Login.jsx';
+import NoEncontrada from './screens/NoEncontrada.jsx';
 import PerfilEscaner from './screens/PerfilEscaner.jsx';
 import Recuperar from './screens/Recuperar.jsx';
 import Scanner from './screens/Scanner.jsx';
@@ -47,6 +49,11 @@ export default function App() {
 
 	// La sesión guardada cambió (token nuevo tras cambiar el nombre o la contraseña).
 	const refresh = useCallback(() => setAuth(readSession()), []);
+
+	// /privacidad (con o sin sesión) y 404 para cualquier otra ruta que no sea la app.
+	const especial = rutaEspecial(location.pathname);
+	if (especial === 'privacidad') return <AvisoPrivacidad />;
+	if (especial === 'no-encontrada') return <NoEncontrada />;
 
 	const screen = homeScreen(auth);
 	if (screen === 'login') {

@@ -9,19 +9,21 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Asistencia" />
+    <!-- Sistema interno de la escuela: fuera de Google (también robots.txt y X-Robots-Tag en Nginx). -->
+    <meta name="robots" content="noindex, nofollow" />
     <meta name="description" content="Asistencia escolar por QR, avisos a las familias por Telegram y calificaciones." />
     <!-- Vista previa al compartir el enlace (WhatsApp, Telegram, correo). -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Asistencia escolar" />
     <meta property="og:title" content="Asistencia escolar" />
     <meta property="og:description" content="Asistencia por QR y avisos a las familias por Telegram." />
-    <meta property="og:image" content="/pwa-512x512.png" />
+    <meta property="og:image" content="/icon-512.png" />
     <meta property="og:image:alt" content="Emblema de la escuela" />
     <meta name="twitter:card" content="summary" />
-    <!-- Pestaña del navegador: emblema predeterminado (public/favicon-tbc.png y favicon.ico). -->
-    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
-    <link rel="icon" href="/favicon-tbc.png" type="image/png" sizes="192x192" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
+    <!-- Ícono de la app (archivos fijos de public/). El logo de "Datos de la escuela" solo se usa dentro de la app. -->
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32" />
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- El nombre de la escuela sale de la BD (Datos de la escuela): la app cambia el título al cargar
          y el manifest lo sirve el backend con ese nombre. -->
     <link rel="manifest" href="/api/escuela/manifest.webmanifest" />

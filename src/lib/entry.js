@@ -14,3 +14,12 @@ export const scannerScreen = ({ noClasses, rol }) => {
 	if (noClasses === null || noClasses === undefined) return 'camera';
 	return rol === 'directora' ? 'no-classes-directora' : 'no-classes';
 };
+
+// La app vive en "/" y navega por #hash. Rutas propias: el aviso de privacidad (se abre sin sesión, desde el
+// login, el portal y el panel). Cualquier otra ruta (Nginx y el service worker responden index.html) es 404.
+export const AVISO_PRIVACIDAD_URL = '/privacidad';
+export const rutaEspecial = pathname => {
+	const ruta = String(pathname || '/').replace(/\/+$/, '') || '/';
+	if (ruta === '/' || ruta === '/index.html') return null;
+	return ruta === AVISO_PRIVACIDAD_URL ? 'privacidad' : 'no-encontrada';
+};

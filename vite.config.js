@@ -23,12 +23,12 @@ export default defineConfig(({ mode }) => {
 				registerType: 'autoUpdate',
 				// sw.js minificado y sin mensajes de depuración de Workbox en la consola.
 				mode: 'production',
-				includeAssets: ['icon.svg', 'logo-telebachillerato.png', 'favicon.ico', 'favicon-tbc.png', 'apple-touch-icon-180x180.png'],
 				// El manifest lo sirve el backend con el nombre de la BD (/api/escuela/manifest.webmanifest; ver
 				// index.html), para que ningún nombre de escuela quede fijo al compilar.
 				manifest: false,
 				workbox: {
-					// Solo se guarda el cascarón; la API y las fotos siempre van a la red.
+					// Solo se guarda el cascarón (incluye el ícono de la app y los PNG/ICO fijos de public/);
+					// la API y las fotos siempre van a la red.
 					navigateFallbackDenylist: [/^\/api/, /^\/uploads/],
 					globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
 				},

@@ -11,7 +11,6 @@ npm install
 cp .env.example .env     # VITE_API_URL vacío = usa el proxy de Vite
 npm run dev              # https://localhost:5173 y https://<IP-LAN>:5173
 npm run build            # genera dist/ con service worker
-npm run icons            # regenera los PNG de la PWA desde public/icon.svg
 ```
 
 Vite reenvía `/api` y `/uploads` a `BACKEND_URL` (por defecto `http://localhost:3000`), así que
