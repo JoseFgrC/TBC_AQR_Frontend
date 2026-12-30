@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CloseIcon, HomeIcon, LogoutIcon, MenuIcon } from '../components/icons.jsx';
 import { trapTab } from '../lib/focusTrap.js';
 import { toHash } from '../lib/route.js';
+import { AVISO_PRIVACIDAD_URL } from '../lib/entry.js';
 import { SECTIONS } from './sections.jsx';
 import EscuelaLogo from '../components/EscuelaLogo.jsx';
 
@@ -130,6 +131,7 @@ export default function PanelMenu({ current, user, onLogout, contentRef }) {
 					<button type="button" className="button button--secondary drawer__logout" onClick={onLogout}>
 						<LogoutIcon />Cerrar sesión
 					</button>
+					<a className="enlace-aviso" href={AVISO_PRIVACIDAD_URL}>Aviso de privacidad</a>
 				</div>
 			</nav>
 		</>

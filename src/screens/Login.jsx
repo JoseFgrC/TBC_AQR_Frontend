@@ -4,6 +4,7 @@ import { session } from '../api/client.js';
 import { unlockAudio } from '../lib/feedback.js';
 import { ACTIVAR_HASH, normalizeNumero, OLVIDE_PASSWORD, validateLoginAlumno } from '../lib/portal.js';
 import { RECOVER_HASH } from '../lib/recuperacion.js';
+import { AVISO_PRIVACIDAD_URL } from '../lib/entry.js';
 import EscuelaLogo from '../components/EscuelaLogo.jsx';
 import { nombreEscuela, useEscuela } from '../lib/escuela.js';
 import { useTituloPestana } from '../lib/titulo.js';
@@ -72,6 +73,7 @@ export default function Login({ onLoggedIn, expired, recovered, modoInicial = 'p
 					? <FormAlumno key="alumno" error={error} setError={setError} onLoggedIn={onLoggedIn} />
 					: <FormPersonal key="personal" error={error} setError={setError} onLoggedIn={onLoggedIn} recovered={recovered} />}
 			</div>
+			<a className="enlace-aviso" href={AVISO_PRIVACIDAD_URL}>Aviso de privacidad</a>
 		</main>
 	);
 }
