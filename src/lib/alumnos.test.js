@@ -53,3 +53,14 @@ describe('sortAlumnos y tieneTelegram (2026-12-21)', () => {
 		expect(lista.map(tieneTelegram)).toEqual([false, true, false, false]);
 	});
 });
+
+describe('estado de baja (2026-12-30)', () => {
+	it('"Egresó" si terminó el 6° semestre; "Dado de baja" en otro caso; nada si está activo', async () => {
+		const { estadoBaja, MOTIVOS_BAJA } = await import('./alumnos.js');
+		expect(estadoBaja({ activo: 0, motivo_baja: 'egreso' })).toBe('Egresó');
+		expect(estadoBaja({ activo: 0, motivo_baja: 'baja' })).toBe('Dado de baja');
+		expect(estadoBaja({ activo: 0, motivo_baja: null })).toBe('Dado de baja');
+		expect(estadoBaja({ activo: 1 })).toBe(null);
+		expect(MOTIVOS_BAJA.map(m => m.value)).toEqual(['baja', 'egreso']);
+	});
+});

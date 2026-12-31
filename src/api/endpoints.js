@@ -78,11 +78,11 @@ export const updateGrupo = (id, { grado }) => request(`/api/grupos/${seg(id)}`, 
 
 export const setEstadoGrupo = (id, activo) => request(`/api/grupos/${seg(id)}/estado`, { method: 'PATCH', body: { activo } });
 
-// Mueve uno o varios alumnos a otro grupo activo -> { movidos }.
+// Mueve uno o varios alumnos a otro grupo activo (corrección) -> { movidos, conservan_grupo }.
 export const moverAlumnos = (alumnos, idGrupo) =>
 	request('/api/grupos/mover', { method: 'POST', body: { alumnos: alumnos.map(Number), id_grupo: Number(idGrupo) } });
 
-// Cambio de ciclo: todos los alumnos activos del grupo pasan a otro -> { movidos }.
+// Cambio de semestre: todos los alumnos activos del grupo pasan a otro -> { movidos, conservan_grupo }.
 export const promoverGrupo = (id, idGrupo) =>
 	request(`/api/grupos/${seg(id)}/promover`, { method: 'POST', body: { id_grupo: Number(idGrupo) } });
 
@@ -186,22 +186,34 @@ export const eliminarDiaEspecial = fecha =>
 	request(`/api/horarios/dias-especiales/${seg(fecha)}`, { method: 'DELETE' });
 
 // ---------- Calificaciones (11.x, solo directora) ----------
-// Materias: { id, nombre, activo, grupos: [{ id, nombre }] }. Al guardar, grupos es la lista completa de ids.
-export const listMaterias = () => request('/api/calificaciones/materias');
+// Semestres con sus 3 parciales: { id, nombre, fecha_inicio, fecha_fin, estado: actual|proximo|terminado, periodos }.
+export const listSemestres = () => request('/api/calificaciones/semestres');
 
-export const createMateria = ({ nombre, grupos }) =>
-	request('/api/calificaciones/materias', { method: 'POST', body: { nombre, grupos } });
+// { nombre, fecha_inicio, fecha_fin, copiar_de (id o null), actual } -> el semestre creado.
+export const createSemestre = datos => request('/api/calificaciones/semestres', { method: 'POST', body: datos });
+
+// { nombre?, fecha_inicio?, fecha_fin?, estado? }. estado 'actual' pasa el anterior a terminado.
+export const updateSemestre = (id, cambios) =>
+	request(`/api/calificaciones/semestres/${seg(id)}`, { method: 'PATCH', body: cambios });
+
+// Reemplaza la cuadrícula del semestre: [{ id_materia, id_grupo }] -> { asignaciones }.
+export const guardarAsignaciones = (idSemestre, asignaciones) =>
+	request(`/api/calificaciones/semestres/${seg(idSemestre)}/asignaciones`, { method: 'PUT', body: { asignaciones } });
+
+export const setPeriodoAbierto = (id, abierto) =>
+	request(`/api/calificaciones/periodos/${seg(id)}`, { method: 'PATCH', body: { abierto } });
+
+// Materias: { id, nombre, activo, con_calificaciones, grupos (del semestre pedido), usos: [{ semestre, grupos }] }.
+export const listMaterias = idSemestre => request('/api/calificaciones/materias', { query: { id_semestre: idSemestre } });
+
+// Varias a la vez -> { creadas, existentes }.
+export const createMaterias = nombres => request('/api/calificaciones/materias', { method: 'POST', body: { nombres } });
 
 export const updateMateria = (id, changes) =>
 	request(`/api/calificaciones/materias/${seg(id)}`, { method: 'PUT', body: changes });
 
-// Ciclos con sus 3 parciales: { id, nombre, periodos: [{ id, numero, nombre, abierto }] }.
-export const listCiclos = () => request('/api/calificaciones/ciclos');
-
-export const createCiclo = nombre => request('/api/calificaciones/ciclos', { method: 'POST', body: { nombre } });
-
-export const setPeriodoAbierto = (id, abierto) =>
-	request(`/api/calificaciones/periodos/${seg(id)}`, { method: 'PATCH', body: { abierto } });
+// Solo sin calificaciones (409 si tiene: hay que desactivarla).
+export const deleteMateria = id => request(`/api/calificaciones/materias/${seg(id)}`, { method: 'DELETE' });
 
 // Tabla de captura: { periodo, alumnos, materias, calificaciones: [{ id_alumno, id_materia, calificacion }] }.
 export const getCaptura = ({ idGrupo, idPeriodo }) =>
@@ -211,22 +223,34 @@ export const getCaptura = ({ idGrupo, idPeriodo }) =>
 export const guardarCalificaciones = (idPeriodo, calificaciones) =>
 	request('/api/calificaciones', { method: 'PUT', body: { id_periodo: Number(idPeriodo), calificaciones } });
 
-export const getBoleta = (alumnoId, idCiclo) =>
-	request(`/api/calificaciones/alumno/${seg(alumnoId)}`, { query: { id_ciclo: idCiclo } });
+// { alumno, semestre, parciales: [{ numero, nombre, cerrado }], materias, resumen }.
+export const getBoleta = (alumnoId, idSemestre) =>
+	request(`/api/calificaciones/alumno/${seg(alumnoId)}`, { query: { id_semestre: idSemestre } });
+
+export const descargarBoletaAlumno = (alumnoId, idSemestre) =>
+	request(`/api/calificaciones/alumno/${seg(alumnoId)}/pdf`, { query: { id_semestre: idSemestre }, responseType: 'blob' });
 
 export const getHistorialCalificaciones = alumnoId =>
 	request('/api/calificaciones/historial', { query: { id_alumno: alumnoId } });
 
-// Reporte del grupo en un ciclo (JSON): alumnos con suma y estado por materia.
-export const getReporteCalificaciones = ({ idGrupo, idCiclo }) =>
-	request('/api/calificaciones/reporte', { query: { id_grupo: idGrupo, id_ciclo: idCiclo } });
+// Filtros del grupo: estado (todos | reprobadas | pendientes | aprobado), q (nombre) y bajas (por defecto sí).
+const reporteQuery = ({ idGrupo, idSemestre, estado, q, bajas }) => ({
+	id_grupo: idGrupo, id_semestre: idSemestre, estado: estado && estado !== 'todos' ? estado : undefined,
+	q: q?.trim() || undefined, bajas: bajas === undefined ? undefined : String(Boolean(bajas)),
+});
 
-// Reporte del grupo en un ciclo. Devuelven { blob, filename }.
-export const descargarCalificacionesPdf = ({ idGrupo, idCiclo }) =>
-	request('/api/calificaciones/reporte/pdf', { query: { id_grupo: idGrupo, id_ciclo: idCiclo }, responseType: 'blob' });
+// Reporte del grupo en un semestre (JSON): { resumen, alumnos: [{ promedio, aprobadas, ..., materias }] }.
+export const getReporteCalificaciones = filtros => request('/api/calificaciones/reporte', { query: reporteQuery(filtros) });
 
-export const descargarCalificacionesCsv = ({ idGrupo, idCiclo }) =>
-	request('/api/calificaciones/reporte/csv', { query: { id_grupo: idGrupo, id_ciclo: idCiclo }, responseType: 'blob', accept: 'text/csv' });
+// Descargas del grupo. Devuelven { blob, filename }.
+export const descargarCalificacionesPdf = filtros =>
+	request('/api/calificaciones/reporte/pdf', { query: reporteQuery(filtros), responseType: 'blob' });
+
+export const descargarCalificacionesCsv = filtros =>
+	request('/api/calificaciones/reporte/csv', { query: reporteQuery(filtros), responseType: 'blob', accept: 'text/csv' });
+
+export const descargarBoletasGrupo = filtros =>
+	request('/api/calificaciones/reporte/boletas', { query: reporteQuery(filtros), responseType: 'blob' });
 
 // ---------- Mi perfil del personal (2.x) ----------
 // Solo el nombre. Devuelve { accessToken, user }: el nombre viaja en el token, hay que guardar el nuevo.
@@ -266,10 +290,10 @@ export const cambiarPasswordAlumno = (passwordActual, passwordNueva) =>
 // { alumno: { nombre, grupo, numero, foto_url }, escuela, qr: { qrDataUrl, vigencia_s } }: QR nuevo en cada llamada.
 export const getMiCredencial = () => request('/api/alumno/credencial');
 
-// { ciclos, ciclo, parciales: [{ numero, nombre, cerrado }], materias, resumen }
-export const getMisCalificaciones = idCiclo => request('/api/alumno/calificaciones', { query: { id_ciclo: idCiclo } });
+// { semestres, semestre, parciales: [{ numero, nombre, cerrado }], materias, resumen }
+export const getMisCalificaciones = idSemestre => request('/api/alumno/calificaciones', { query: { id_semestre: idSemestre } });
 
-export const descargarMiBoleta = idCiclo => request('/api/alumno/calificaciones/pdf', { query: { id_ciclo: idCiclo }, responseType: 'blob' });
+export const descargarMiBoleta = idSemestre => request('/api/alumno/calificaciones/pdf', { query: { id_semestre: idSemestre }, responseType: 'blob' });
 
 // { mes, mes_actual, resumen: { asistidos, retardos, faltas, anticipadas }, dias: [...] }
 export const getMiAsistencia = mes => request('/api/alumno/asistencia', { query: { mes } });

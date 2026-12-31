@@ -30,6 +30,7 @@ const ConfirmContext = createContext(() => Promise.resolve(false));
 // const confirm = useConfirm();
 // await confirm({ title, message, confirmLabel, danger, input: { label, placeholder, maxLength } })
 //   -> false si cancela; true (o { value } si pidió un dato) si confirma.
+// Con opciones: { label, items: [{ value, label }] } muestra radios (la primera marcada) y devuelve { value }.
 export const useConfirm = () => useContext(ConfirmContext);
 
 export function ConfirmProvider({ children }) {
@@ -37,7 +38,7 @@ export function ConfirmProvider({ children }) {
 	const [value, setValue] = useState('');
 
 	const confirm = useCallback(options => new Promise(resolve => {
-		setValue('');
+		setValue(options.opciones?.items[0]?.value ?? '');
 		setRequest({ ...options, resolve });
 	}), []);
 
@@ -46,12 +47,19 @@ export function ConfirmProvider({ children }) {
 		setRequest(null);
 	};
 
+	// Lo que devuelve confirm() al aceptar: el dato escrito, la opción elegida o simplemente true.
+	const accept = () => {
+		if (request.input) return finish({ value: value.trim() });
+		if (request.opciones) return finish({ value });
+		return finish(true);
+	};
+
 	return (
 		<ConfirmContext.Provider value={confirm}>
 			{children}
 			{request && (
 				<Dialog title={request.title} role="alertdialog" onClose={() => finish(false)}>
-					<form method="dialog" className="dialog__body" onSubmit={event => { event.preventDefault(); finish(request.input ? { value: value.trim() } : true); }}>
+					<form method="dialog" className="dialog__body" onSubmit={event => { event.preventDefault(); accept(); }}>
 						{request.message && <p className="dialog__message">{request.message}</p>}
 						{request.input && (
 							<div className="field">
@@ -59,6 +67,17 @@ export function ConfirmProvider({ children }) {
 								<input id="confirm-input" value={value} maxLength={request.input.maxLength} placeholder={request.input.placeholder}
 									onChange={event => setValue(event.target.value)} />
 							</div>
+						)}
+						{request.opciones && (
+							<fieldset className="opciones">
+								<legend className="field__label">{request.opciones.label}</legend>
+								{request.opciones.items.map(item => (
+									<label key={item.value} className="opcion">
+										<input type="radio" name="confirm-opcion" value={item.value} checked={value === item.value} onChange={() => setValue(item.value)} />
+										<span className="opcion__titulo">{item.label}</span>
+									</label>
+								))}
+							</fieldset>
 						)}
 						<div className="dialog__actions">
 							<button type="button" className="button button--secondary" onClick={() => finish(false)} autoFocus>

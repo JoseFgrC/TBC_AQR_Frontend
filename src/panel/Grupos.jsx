@@ -5,7 +5,7 @@ import { useConfirm } from '../components/Dialog.jsx';
 import { SelectField, Switch } from '../components/Field.jsx';
 import { ChevronIcon, PlusIcon } from '../components/icons.jsx';
 import { describeApiError, fieldErrors } from '../lib/apiErrors.js';
-import { filtrarGrupos, GRADOS, isActivo, opcionesGrupo, validateGrupo } from '../lib/grupos.js';
+import { avisoMovidos, filtrarGrupos, GRADOS, isActivo, opcionesGrupo, validateGrupo } from '../lib/grupos.js';
 import { toHash } from '../lib/route.js';
 import { useAsync } from '../lib/useAsync.js';
 import { usePanel } from './context.js';
@@ -255,16 +255,18 @@ function AlumnosGrupo({ grupo, grupos, onMoved }) {
 		const cuantos = todos ? activos.length : elegidos.length;
 		const ok = await confirm({
 			title: todos ? `¿Promover el grupo ${grupo.nombre} a ${nombreDestino}?` : `¿Mover ${alumnosLabel(cuantos)} a ${nombreDestino}?`,
-			message: `${todos ? `Los ${alumnosLabel(cuantos)} activos de ${grupo.nombre} pasarán a ${nombreDestino}.` : `Pasarán a ${nombreDestino}.`} Sus asistencias y calificaciones se conservan, pero los reportes por grupo los muestran en su grupo actual: si necesitas el reporte de ${grupo.nombre} del ciclo que termina, descárgalo antes.`,
+			message: todos
+				? `Los ${alumnosLabel(cuantos)} activos de ${grupo.nombre} pasarán a ${nombreDestino}. Sus asistencias y calificaciones se conservan, y las boletas y reportes de cada semestre los siguen mostrando en el grupo que tenían en ese semestre. Quien ya tenga calificaciones en el semestre actual las sigue capturando en ${grupo.nombre} este semestre.`
+				: `Pasarán a ${nombreDestino}. Es una corrección: también cambia su grupo en el semestre actual (en Captura, Boletas y el portal). Sus calificaciones se conservan.`,
 			confirmLabel: todos ? 'Promover' : 'Mover',
 		});
 		if (!ok) return;
 		setBusy(true);
 		setError('');
 		try {
-			const { movidos } = todos ? await promoverGrupo(grupo.id, destino) : await moverAlumnos(elegidos, destino);
+			const resultado = todos ? await promoverGrupo(grupo.id, destino) : await moverAlumnos(elegidos, destino);
 			setElegidos([]);
-			notify(`${alumnosLabel(movidos)} ${movidos === 1 ? 'pasó' : 'pasaron'} a ${nombreDestino}.`);
+			notify(avisoMovidos(resultado, nombreDestino, grupo.nombre));
 			onMoved();
 		} catch (err) {
 			if (err.status !== 401) setError(describeApiError(err));

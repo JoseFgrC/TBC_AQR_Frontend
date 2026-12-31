@@ -36,3 +36,14 @@ export const alumnoChanges = (alumno, { nombre, idGrupo }) => {
 	if (idGrupo && String(idGrupo) !== String(alumno.id_grupo ?? '')) changes.id_grupo = Number(idGrupo);
 	return changes;
 };
+
+// Motivo al dar de baja (2026-12-30). Los dos siguen los mismos plazos de conservación del aviso de privacidad.
+export const MOTIVOS_BAJA = [
+	{ value: 'baja', label: 'Se dio de baja' },
+	{ value: 'egreso', label: 'Terminó el 6° semestre (egresó)' },
+];
+// Etiqueta del estado de un alumno inactivo: "Egresó" o "Dado de baja"; null si está activo.
+export const estadoBaja = alumno => {
+	if (isActive(alumno)) return null;
+	return alumno?.motivo_baja === 'egreso' ? 'Egresó' : 'Dado de baja';
+};

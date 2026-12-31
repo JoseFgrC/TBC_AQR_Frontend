@@ -44,8 +44,8 @@ describe('Aviso de privacidad', () => {
 		const texto = container.textContent;
 		expect(container.querySelector('h1').textContent).toBe('Aviso de privacidad');
 		const titulos = [...container.querySelectorAll('h2')].map(h => h.textContent);
-		for (const titulo of ['Responsable', 'Datos que recabamos', 'Finalidades', 'Con quién se comparten', 'Dónde se guardan',
-			'Derechos ARCO', 'Cookies y almacenamiento', 'Cambios al aviso', 'Contacto']) {
+		for (const titulo of ['Responsable', 'Datos que recabamos', 'Para qué los usamos', 'Con quién se comparten', 'Dónde se guardan',
+			'Cuánto tiempo los conservamos', 'Derechos ARCO', 'Leyes que aplican', 'Cookies y almacenamiento', 'Cambios al aviso', 'Contacto']) {
 			expect(titulos, titulo).toContain(titulo);
 		}
 		expect(texto).toContain('Telebachillerato de Prueba');
@@ -54,7 +54,18 @@ describe('Aviso de privacidad', () => {
 		expect(texto).toMatch(/Telegram/);
 		expect(texto).toMatch(/Gmail/);
 		expect(texto).toMatch(/no usa cookies/);
-		expect(texto).toMatch(/\[PENDIENTE: [^\]]+\]/);
+		// 2026-12-30: datos que dio Jose; solo queda pendiente la calle, el municipio y el código postal.
+		expect(texto).toContain('Lilia Carolina Lleneras Moctezuma');
+		expect(texto).toContain('tbc01@secolima.gob.mx');
+		expect(texto).toContain('México Central (Querétaro)');
+		expect(texto).toContain('incluidas las fotos de los alumnos, se guardan en México');
+		expect(texto).toContain('las 30 copias más recientes');
+		expect(texto).toContain('hasta 1 año después');
+		expect(texto).toContain('a más tardar 30 días después');
+		expect(texto).toContain('14 días en el servidor y las 30 copias más recientes');
+		expect(texto).toContain('Sujetos Obligados');
+		expect(texto).not.toContain('Particulares');
+		expect(texto.match(/\[PENDIENTE: [^\]]+\]/g)).toEqual(['[PENDIENTE: calle, municipio y código postal]']);
 		expect(document.title).toMatch(/^Aviso de privacidad/);
 		expect(container.querySelector('a[href="/"]')).not.toBe(null);
 	});

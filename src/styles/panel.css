@@ -681,3 +681,112 @@ a.row:hover .row__title { color: var(--brand-strong); text-decoration: underline
 .stack--tight { gap: 4px; }
 .stack--tight > .button--plain { align-self: flex-start; }
 
+
+/* ---------- Calificaciones por semestre (2026-12-30) ---------- */
+/* Barra del semestre: lo primero que se ve; el nombre grande dice qué semestre se está tocando. */
+.semestre-bar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; border-left: 4px solid var(--brand); }
+.semestre-bar__info { flex: 1 1 16rem; min-width: 0; }
+.semestre-bar__nombre { margin: 0 0 2px; font: var(--text-title); color: var(--brand-strong); overflow-wrap: anywhere; }
+.semestre-bar__acciones { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; flex: 1 1 18rem; justify-content: flex-end; }
+.semestre-bar__select { flex: 1 1 12rem; }
+.badge--info { background: #d6e8ff; color: #003c80; }   /* ≈ 9:1 */
+
+.segmented--compact { grid-template-columns: repeat(auto-fit, minmax(min(100%, 84px), 1fr)); }
+.segmented--compact .segmented__option { min-height: var(--tap); }
+/* Cuatro filtros: 2 x 2 en el celular y en una fila en pantallas anchas. */
+.segmented--cuatro { grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 700px) { .segmented--cuatro { grid-template-columns: repeat(4, 1fr); } }
+.segmented--cuatro .segmented__option { min-height: var(--tap); }
+
+/* Asistente: pasos numerados (es una secuencia real) */
+.wizard { display: flex; flex-direction: column; gap: 16px; }
+.wizard__head { display: flex; flex-direction: column; gap: 10px; }
+.wizard__pasos { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; font: var(--text-subhead); color: var(--label-2); }
+.wizard__pasos li { display: inline-flex; align-items: center; gap: 6px; }
+.wizard__pasos li[aria-current='step'] { color: var(--brand-strong); font-weight: 600; }
+.wizard__num {
+	display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%;
+	background: var(--surface-2); color: var(--label); font: 600 0.8125rem/1 var(--font);
+}
+[aria-current='step'] > .wizard__num, [data-hecho] > .wizard__num { background: var(--brand); color: #fff; }
+.wizard__fechas { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+.wizard__sugerencia { align-self: flex-start; }
+.wizard__aviso { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.wizard__aviso .button { margin-left: -8px; }
+.wizard__acciones { display: flex; justify-content: space-between; gap: 12px; }
+.wizard__acciones .button { min-width: 8rem; }
+.wizard__resumen { display: grid; gap: 10px; margin: 0; }
+.wizard__resumen dt { font: var(--text-footnote); color: var(--label-2); }
+.wizard__resumen dd { margin: 2px 0 0; font: var(--text-body); }
+
+.opciones { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
+.opcion { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: var(--radius-m); background: var(--surface-2); cursor: pointer; }
+.opcion input { width: 20px; height: 20px; margin-top: 2px; flex: none; accent-color: var(--brand); }
+.opcion:has(input:checked) { background: var(--brand-tint); }
+.opcion:has(input:focus-visible) { outline: 3px solid var(--brand); outline-offset: 1px; }
+.opcion__titulo { display: block; font: var(--text-headline); }
+.opcion__detalle { display: block; font: var(--text-subhead); color: var(--label-2); }
+
+.pasos { display: flex; flex-direction: column; gap: 14px; }
+.pasos__lista { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; font: var(--text-body); }
+.pasos__lista li { display: flex; align-items: center; gap: 10px; }
+.pasos__lista li[data-hecho] { color: var(--label-2); text-decoration: line-through; }
+.pasos .button { align-self: flex-start; }
+
+/* Pegar materias: vista previa */
+.textarea {
+	width: 100%; min-height: 110px; padding: 12px 14px; border: 1px solid transparent; border-radius: var(--radius-m);
+	background: var(--surface-2); color: var(--label); font: var(--text-body); resize: vertical;
+}
+.textarea:focus-visible { outline: 3px solid var(--brand); outline-offset: 1px; background: var(--surface-1); }
+.lote { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; max-height: 240px; overflow-y: auto; border-radius: var(--radius-m); background: var(--surface-2); }
+.lote__fila { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 0.5px solid var(--separator); }
+.lote__fila:last-child { border-bottom: 0; }
+.lote__nombre { overflow-wrap: anywhere; }
+.lote__fila:not([data-estado='nueva']) .lote__nombre { color: var(--label-2); }
+
+/* Cuadrícula materias x grupos: tabla en pantallas anchas, un grupo a la vez en el celular */
+.asignar--movil { display: flex; flex-direction: column; gap: 10px; }
+.asignar--tabla { display: none; }
+@media (min-width: 700px) {
+	.asignar--movil { display: none; }
+	.asignar--tabla { display: block; }
+}
+/* 44 px de alto como cualquier control táctil (HIG); solo la letra es más chica. */
+.asignar--tabla th .button, .asignar--tabla .grade-table__name .button { min-height: var(--tap); padding: 0 8px; font: var(--text-footnote); }
+.asignar--tabla thead th { text-align: center; }
+.asignar__materia { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.asignar__grupo { display: block; font-weight: 600; }
+.asignar__celda { text-align: center; }
+.asignar__toque { position: relative; display: inline-grid; place-items: center; width: var(--tap); height: var(--tap); cursor: pointer; }
+.asignar__toque input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.asignar__caja { width: 24px; height: 24px; border: 2px solid var(--label-3); border-radius: 6px; background: var(--surface-1); }
+.asignar__toque input:checked + .asignar__caja { border-color: var(--brand); background: var(--brand) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 18px no-repeat; }
+.asignar__toque input:focus-visible + .asignar__caja { outline: 3px solid var(--brand); outline-offset: 2px; }
+.asignar__toque[data-cambio] .asignar__caja { box-shadow: 0 0 0 3px var(--warning-tint), 0 0 0 5px var(--warning-text); }
+.asignar__lista { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; border: 0; }
+.asignar__lista > .button { align-self: flex-start; }
+.check--fila { width: 100%; }
+
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Boletas: resumen del grupo y tarjetas de alumnos */
+.resumen-grupo { display: flex; flex-direction: column; gap: 12px; }
+.resumen-grupo__datos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 0; }
+@media (min-width: 700px) { .resumen-grupo__datos { grid-template-columns: repeat(4, 1fr); } }
+.resumen-grupo__datos > div { padding: 10px; border-radius: var(--radius-m); background: var(--surface-2); text-align: center; }
+.resumen-grupo__datos dt { font: var(--text-footnote); color: var(--label-2); }
+.resumen-grupo__datos dd { margin: 2px 0 0; font: 700 1.375rem/1.2 var(--font); font-variant-numeric: tabular-nums; }
+.boletas { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); margin: 0; padding: 0; list-style: none; }
+.boleta-card { display: flex; align-items: center; gap: 12px; min-height: 76px; color: var(--label); text-decoration: none; }
+.boleta-card:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.boleta-card__texto { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.boleta-card__nombre { font: var(--text-headline); overflow-wrap: anywhere; }
+.boleta-card__chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.boleta-card__promedio { font: 700 1.5rem/1 var(--font); color: var(--brand-strong); font-variant-numeric: tabular-nums; }
+.boleta-alumno__head { display: flex; align-items: center; gap: 14px; }
+.back-link { align-self: flex-start; margin-left: -8px; display: inline-flex; align-items: center; text-decoration: none; }
+
+.semestre-card { display: flex; flex-direction: column; gap: 12px; }
+.semestre-card__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
+.semestre-card__acciones { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
