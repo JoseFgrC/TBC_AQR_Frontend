@@ -40,3 +40,11 @@ export const validateGrupo = ({ grado }, grupos = [], id = null) => {
 	}
 	return errors;
 };
+
+// Aviso después de mover o promover (respuesta { movidos, conservan_grupo }). Al promover, quien ya tiene
+// calificaciones en el semestre actual conserva ahí su grupo anterior (inscripciones): se le sigue capturando en él.
+export const avisoMovidos = ({ movidos, conservan_grupo: conservan = 0 }, destino, origen) => {
+	const pasaron = `${movidos} ${movidos === 1 ? 'alumno pasó' : 'alumnos pasaron'} a ${destino}.`;
+	if (!conservan) return pasaron;
+	return `${pasaron} ${conservan} ${conservan === 1 ? 'ya tiene' : 'ya tienen'} calificaciones este semestre: sus calificaciones de este semestre se siguen capturando en ${origen}.`;
+};

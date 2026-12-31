@@ -6,7 +6,7 @@ import Avatar from '../components/Avatar.jsx';
 import { useConfirm } from '../components/Dialog.jsx';
 import { SelectField, Switch, TextField } from '../components/Field.jsx';
 import { CameraIcon, DownloadIcon, PlusIcon } from '../components/icons.jsx';
-import { alumnoChanges, BLOQUE, filterAlumnos, isActive, sortAlumnos } from '../lib/alumnos.js';
+import { alumnoChanges, BLOQUE, estadoBaja, filterAlumnos, isActive, MOTIVOS_BAJA, sortAlumnos } from '../lib/alumnos.js';
 import { describeApiError, fieldErrors } from '../lib/apiErrors.js';
 import { toHash } from '../lib/route.js';
 import { listaPendiente, useAsync } from '../lib/useAsync.js';
@@ -249,7 +249,8 @@ function EstadoCard({ alumno, onSaved }) {
 			confirmLabel: 'Reactivar',
 		} : {
 			title: `¿Dar de baja a ${alumno.nombre}?`,
-			message: 'Su credencial deja de funcionar, sale de Credenciales y pierde el acceso al portal. Sus asistencias y calificaciones pasadas se conservan en los reportes, marcadas como "baja". Puedes reactivarlo cuando quieras.',
+			message: 'Su credencial deja de funcionar, sale de Credenciales y pierde el acceso al portal. Como dice el aviso de privacidad, a los 30 días se borran su foto, su acceso al portal y el vínculo de Telegram de sus tutores, y al año su asistencia y calificaciones. Antes de eso puedes reactivarlo.',
+			opciones: { label: 'Motivo', items: MOTIVOS_BAJA },
 			confirmLabel: 'Dar de baja',
 			danger: true,
 		});
@@ -257,8 +258,13 @@ function EstadoCard({ alumno, onSaved }) {
 		setBusy(true);
 		setError('');
 		try {
-			onSaved(await updateAlumno(alumno.id, { activo: next }));
-			notify(next ? 'Alumno activado. Su credencial vuelve a funcionar.' : 'Alumno dado de baja.');
+			if (next) {
+				onSaved(await updateAlumno(alumno.id, { activo: true }));
+				notify('Alumno activado. Su credencial vuelve a funcionar.');
+			} else {
+				onSaved(await updateAlumno(alumno.id, { activo: false, motivo_baja: confirmado.value }));
+				notify(confirmado.value === 'egreso' ? 'Alumno marcado como egresado.' : 'Alumno dado de baja.');
+			}
 		} catch (err) {
 			if (err.status !== 401) setError(describeApiError(err));
 		} finally {
@@ -270,7 +276,7 @@ function EstadoCard({ alumno, onSaved }) {
 		<section className="card" aria-labelledby="estado-title">
 			<h2 className="card__title" id="estado-title">Estado</h2>
 			<Switch
-				label={active ? 'Activo' : 'Dado de baja'}
+				label={active ? 'Activo' : estadoBaja(alumno)}
 				description={active ? 'Puede registrar entradas y salidas.' : 'Su credencial no registra asistencia.'}
 				checked={active}
 				disabled={busy}

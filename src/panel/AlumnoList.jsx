@@ -1,7 +1,7 @@
 import Avatar from '../components/Avatar.jsx';
 import { ChevronIcon } from '../components/icons.jsx';
 import { SelectField, TextField } from '../components/Field.jsx';
-import { isActive, tieneTelegram } from '../lib/alumnos.js';
+import { estadoBaja, isActive, tieneTelegram } from '../lib/alumnos.js';
 import { etiquetaGrupo, opcionesGrupo } from '../lib/grupos.js';
 import { toHash } from '../lib/route.js';
 import { AccesoBadge } from './AccesoPortal.jsx';
@@ -21,7 +21,7 @@ export function AlumnoFilters({ filters, onChange, grupos, sinGrupo = false, sho
 			{showEstado && (
 				<SelectField label="Estado" value={filters.estado} onChange={set('estado')}>
 					<option value="activos">Activos</option>
-					<option value="inactivos">Dados de baja</option>
+					<option value="inactivos">Dados de baja y egresados</option>
 					<option value="todos">Todos</option>
 				</SelectField>
 			)}
@@ -62,7 +62,7 @@ export function AlumnoRows({ alumnos, section = 'alumnos', empty = 'No hay alumn
 										{tieneTelegram(alumno) ? 'Telegram vinculado' : 'Sin Telegram'}
 									</span>
 								)}
-								{!isActive(alumno) && <span className="badge">Dado de baja</span>}
+								{!isActive(alumno) && <span className="badge">{estadoBaja(alumno)}</span>}
 								{accesos && isActive(alumno) && <AccesoBadge acceso={accesos.get(alumno.id)} />}
 							</span>
 						</span>

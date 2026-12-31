@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-	aplicarCambios, alumnosParaBoleta, cellKey, materiasVisibles, resumenAlumno, describeCambio, errorCalificacion, estadoMateria, formatCalificacion, gridChanges, gridErrors, gridFrom,
-	nombreReporteCalificaciones, parseCalificacion, validateCiclo, validateMateria,
+	aplicarCambios, cellKey, materiasVisibles, resumenAlumno, describeCambio, errorCalificacion, estadoMateria, formatCalificacion, gridChanges, gridErrors, gridFrom,
+	nombreReporteCalificaciones, parseCalificacion, validateSemestre, validateMateria, nombreSemestre, sugerirSemestre, semestrePorDefecto,
+	parsearMateriasLote, asignacionesDe, alternarTodos, cambiosAsignacion, asignacionesParaGuardar, claveAsignacion, filtrarMaterias, chipsAlumno, filtrarBoletas,
 } from './calificaciones.js';
 
 describe('parseCalificacion y errorCalificacion', () => {
@@ -95,17 +96,21 @@ describe('listas y textos', () => {
 		expect(formatCalificacion(8)).toBe('8.0');
 		expect(formatCalificacion(null)).toBe('');
 	});
-	it('validateMateria y validateCiclo', () => {
+	it('validateMateria y validateSemestre', () => {
 		expect(validateMateria({ nombre: '  ' })).toEqual({ nombre: expect.any(String) });
 		expect(validateMateria({ nombre: 'x'.repeat(101) }).nombre).toMatch(/100/);
 		expect(validateMateria({ nombre: 'Química' })).toEqual({});
-		expect(validateCiclo({ nombre: '' }).nombre).toMatch(/Semestre/);
-		expect(validateCiclo({ nombre: 'x'.repeat(61) }).nombre).toMatch(/60/);
-		expect(validateCiclo({ nombre: 'Semestre 2026-B' })).toEqual({});
+		const ok = { nombre: 'Feb – Jul 2027', fecha_inicio: '2027-02-01', fecha_fin: '2027-07-31' };
+		expect(validateSemestre(ok)).toEqual({});
+		expect(validateSemestre({ ...ok, nombre: '' }).nombre).toMatch(/Semestre|semestre/);
+		expect(validateSemestre({ ...ok, nombre: 'x'.repeat(61) }).nombre).toMatch(/60/);
+		expect(validateSemestre({ ...ok, fecha_fin: '2027-02-01' }).fecha_fin).toMatch(/posterior/);
+		expect(Object.keys(validateSemestre({ nombre: 'X' }))).toEqual(['fecha_inicio', 'fecha_fin']);
 	});
 	it('nombreReporteCalificaciones: igual que el backend', () => {
-		expect(nombreReporteCalificaciones({ grado: '1°A', ciclo: 'Semestre 2026-B' }, 'pdf')).toBe('calificaciones-1A-Semestre-2026-B.pdf');
-		expect(nombreReporteCalificaciones({ grado: '', ciclo: '' }, 'csv')).toBe('calificaciones-grupo-ciclo.csv');
+		expect(nombreReporteCalificaciones({ grado: '1°A', semestre: 'Semestre 2026-B' }, 'pdf')).toBe('calificaciones-1A-Semestre-2026-B.pdf');
+		expect(nombreReporteCalificaciones({ grado: '1°', semestre: 'Ago 2026 – Ene 2027' }, 'pdf', 'boletas')).toBe('boletas-1-Ago-2026-Ene-2027.pdf');
+		expect(nombreReporteCalificaciones({ grado: '', semestre: '' }, 'csv')).toBe('calificaciones-grupo-semestre.csv');
 	});
 });
 
@@ -116,24 +121,12 @@ describe('resumenAlumno (2026-12-21)', () => {
 		expect(resumenAlumno([materia([6, 7, 6], 'Reprobada'), materia([9, null, null], 'Pendiente')])).toEqual({ promedio: 7, estado: 'Reprobado' });
 		expect(resumenAlumno([materia([9, null, null], 'Pendiente')])).toEqual({ promedio: 9, estado: 'Pendiente' });
 	});
+	it('promedio sin redondear, igual que el backend (Boletas, PDF y portal): 8.0, 8.1, 8.1 -> 8.0', () => {
+		expect(resumenAlumno([materia([8, 8.1, 8.1], 'Aprobada')]).promedio).toBe(8);
+	});
 	it('sin calificaciones: sin promedio y pendiente', () => {
 		expect(resumenAlumno([materia([null, null, null], 'Pendiente')])).toEqual({ promedio: null, estado: 'Pendiente' });
 		expect(resumenAlumno([])).toEqual({ promedio: null, estado: 'Pendiente' });
-	});
-});
-
-describe('alumnosParaBoleta (revisión 2026-12-22)', () => {
-	const alumnos = [
-		{ id: 1, nombre: 'Zoe', id_grupo: 1, activo: 1 },
-		{ id: 2, nombre: 'Elena', id_grupo: 1, activo: 0 },
-		{ id: 3, nombre: 'Ana', id_grupo: 2, activo: 1 },
-		{ id: 4, nombre: 'Beto', id_grupo: 1, activo: 1 },
-	];
-	it('los dados de baja también tienen boleta (al final y marcados)', () => {
-		expect(alumnosParaBoleta(alumnos, '1').map(a => [a.id, a.baja])).toEqual([[4, false], [1, false], [2, true]]);
-	});
-	it('sin grupo: todos', () => {
-		expect(alumnosParaBoleta(alumnos, '').map(a => a.id)).toEqual([3, 4, 1, 2]);
 	});
 });
 
@@ -142,5 +135,99 @@ describe('materiasVisibles (revisión 2026-12-22)', () => {
 	it('solo activas por defecto; con la opción, también las inactivas', () => {
 		expect(materiasVisibles(materias).map(m => m.id)).toEqual([1]);
 		expect(materiasVisibles(materias, true).map(m => m.id)).toEqual([1, 2]);
+	});
+});
+
+describe('semestres (2026-12-30)', () => {
+	it('nombreSemestre: "Feb – Jul 2027" y "Ago 2026 – Ene 2027"', () => {
+		expect(nombreSemestre('2027-02-01', '2027-07-31')).toBe('Feb – Jul 2027');
+		expect(nombreSemestre('2026-08-01', '2027-01-31')).toBe('Ago 2026 – Ene 2027');
+	});
+	it('sugerirSemestre: el que sigue al más reciente, alternando Ago–Ene y Feb–Jul', () => {
+		const agoEne = [{ nombre: 'Ago 2026 – Ene 2027', fecha_inicio: '2026-08-01', fecha_fin: '2027-01-31' }];
+		expect(sugerirSemestre(agoEne)).toEqual({ nombre: 'Feb – Jul 2027', fecha_inicio: '2027-02-01', fecha_fin: '2027-07-31' });
+		const febJul = [{ nombre: 'Feb – Jul 2027', fecha_inicio: '2027-02-01', fecha_fin: '2027-07-31' }, ...agoEne];
+		expect(sugerirSemestre(febJul)).toEqual({ nombre: 'Ago 2027 – Ene 2028', fecha_inicio: '2027-08-01', fecha_fin: '2028-01-31' });
+	});
+	it('sugerirSemestre sin semestres: el que contiene hoy; no repite un nombre', () => {
+		expect(sugerirSemestre([], new Date(2026, 11, 29))).toEqual({ nombre: 'Ago 2026 – Ene 2027', fecha_inicio: '2026-08-01', fecha_fin: '2027-01-31' });
+		expect(sugerirSemestre([], new Date(2027, 0, 10)).fecha_inicio).toBe('2026-08-01');
+		expect(sugerirSemestre([], new Date(2027, 3, 10)).nombre).toBe('Feb – Jul 2027');
+		const repetido = [{ nombre: 'feb – jul 2027', fecha_inicio: '2026-08-01', fecha_fin: '2027-01-31' }];
+		expect(sugerirSemestre(repetido).nombre).toBe('Feb – Jul 2027 (2)');
+	});
+	it('semestrePorDefecto: el actual; si no, el primero', () => {
+		expect(semestrePorDefecto([{ id: 2, estado: 'proximo' }, { id: 1, estado: 'actual' }]).id).toBe(1);
+		expect(semestrePorDefecto([{ id: 2, estado: 'terminado' }]).id).toBe(2);
+		expect(semestrePorDefecto([])).toBe(null);
+	});
+});
+
+describe('pegar varias materias (2026-12-30)', () => {
+	it('marca nuevas, existentes, repetidas, vacías y largas; ignora renglones vacíos al final', () => {
+		const filas = parsearMateriasLote('Física\n\n  física  \nMATEMÁTICAS\n' + 'x'.repeat(101) + '\nQuímica   I\n\n\n', [{ nombre: 'Matematicas' }]);
+		expect(filas).toEqual([
+			{ nombre: 'Física', estado: 'nueva' },
+			{ nombre: '', estado: 'vacia' },
+			{ nombre: 'física', estado: 'repetida' },
+			{ nombre: 'MATEMÁTICAS', estado: 'existente' },
+			{ nombre: 'x'.repeat(101), estado: 'larga' },
+			{ nombre: 'Química I', estado: 'nueva' },
+		]);
+		expect(parsearMateriasLote('')).toEqual([]);
+	});
+});
+
+describe('cuadrícula de asignación (2026-12-30)', () => {
+	const materias = [{ id: 1, grupos: [{ id: 10 }, { id: 11 }] }, { id: 2, grupos: [] }];
+	it('asignacionesDe, cambios y lo que se guarda', () => {
+		const original = asignacionesDe(materias);
+		expect([...original].sort()).toEqual(['1:10', '1:11']);
+		const draft = new Set(original);
+		draft.delete('1:11');
+		draft.add(claveAsignacion(2, 10));
+		expect(cambiosAsignacion(original, draft)).toBe(2);
+		expect(asignacionesParaGuardar(draft)).toEqual([{ id_materia: 1, id_grupo: 10 }, { id_materia: 2, id_grupo: 10 }]);
+	});
+	it('alternarTodos: marca toda la fila o columna; si ya estaba completa, la quita', () => {
+		const fila = ['2:10', '2:11'];
+		const marcada = alternarTodos(new Set(['1:10']), fila);
+		expect([...marcada].sort()).toEqual(['1:10', '2:10', '2:11']);
+		expect([...alternarTodos(marcada, fila)]).toEqual(['1:10']);
+	});
+});
+
+describe('filtros (2026-12-30)', () => {
+	const materias = [{ nombre: 'Matemáticas I', estado: 'Aprobada' }, { nombre: 'Historia', estado: 'Reprobada' }, { nombre: 'Física', estado: 'Pendiente' }];
+	it('filtrarMaterias por estado y búsqueda sin acentos', () => {
+		expect(filtrarMaterias(materias, 'Reprobada').map(m => m.nombre)).toEqual(['Historia']);
+		expect(filtrarMaterias(materias, 'todas', 'matematicas').map(m => m.nombre)).toEqual(['Matemáticas I']);
+		expect(filtrarMaterias(materias, 'Aprobada', 'fis')).toEqual([]);
+	});
+	it('chipsAlumno', () => {
+		expect(chipsAlumno({ materias: [{}], reprobadas: 1, pendientes: 2 })).toEqual([{ label: '1 reprobada', tone: 'danger' }, { label: '2 pendientes', tone: 'muted' }]);
+		expect(chipsAlumno({ materias: [{}, {}], reprobadas: 0, pendientes: 0 })).toEqual([{ label: 'Todo aprobado', tone: 'ok' }]);
+		expect(chipsAlumno({ materias: [] })).toEqual([{ label: 'Sin materias', tone: 'muted' }]);
+	});
+});
+
+describe('filtrarBoletas (2026-12-30)', () => {
+	const alumnos = [
+		{ nombre: 'Ana López', materias: [{}, {}], aprobadas: 2, reprobadas: 0, pendientes: 0 },
+		{ nombre: 'Beto Ruiz', materias: [{}, {}], aprobadas: 0, reprobadas: 1, pendientes: 1 },
+		{ nombre: 'Álvaro', materias: [], aprobadas: 0, reprobadas: 0, pendientes: 0 },
+	];
+	it('por estado, igual que el backend, y por nombre sin acentos', () => {
+		expect(filtrarBoletas(alumnos, 'aprobado').map(a => a.nombre)).toEqual(['Ana López']);
+		expect(filtrarBoletas(alumnos, 'reprobadas').map(a => a.nombre)).toEqual(['Beto Ruiz']);
+		expect(filtrarBoletas(alumnos, 'pendientes').map(a => a.nombre)).toEqual(['Beto Ruiz']);
+		expect(filtrarBoletas(alumnos, 'todos', 'alva').map(a => a.nombre)).toEqual(['Álvaro']);
+	});
+});
+
+describe('rangoSemestre (2026-12-30)', () => {
+	it('fechas cortas sin día de la semana', async () => {
+		const { rangoSemestre } = await import('./calificaciones.js');
+		expect(rangoSemestre({ fecha_inicio: '2026-08-01', fecha_fin: '2027-01-31' })).toBe('1 ago 2026 al 31 ene 2027');
 	});
 });
